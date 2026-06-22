@@ -1,0 +1,14 @@
+# Rust
+target/
+Cargo.lock
+
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Engine libs (downloaded/built separately)
+**/.engine/
+**/.engine-release/

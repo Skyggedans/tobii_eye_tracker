@@ -1,0 +1,22 @@
+name: tobii_hub
+description: Dart API for the tobii_hub flutter-rs plugin — streams Tobii Eye Tracker gaze, head pose and presence from the tobiid daemon.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+# NOTE: the platform (native) side of this plugin is the Rust embedder crate in
+# `rust/`, registered with flutter-rs at startup via
+# `window.add_plugin(TobiiPlugin::default())`. There is no standard
+# pubspec-managed native plugin registrant, so this is a plain Dart package that
+# talks to the Rust side over the `tobii_hub` MethodChannel.

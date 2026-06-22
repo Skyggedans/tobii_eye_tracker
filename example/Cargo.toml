@@ -1,0 +1,11 @@
+[package]
+name = "tobii-hub-example"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+env_logger = "0.11"
+flutter-engine = { path = "../../flutter-rs/flutter-engine" }
+flutter-glfw = { path = "../../flutter-rs/flutter-glfw" }
+tobii_hub_plugin = { path = "../rust" }
+log = "0.4"

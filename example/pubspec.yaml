@@ -1,0 +1,26 @@
+name: tobii_hub_example
+description: Example app for the tobii_hub plugin — draws a rectangle and shows the live gaze point on it.
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tobii_hub:
+    path: ../
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  fonts:
+  - family: Roboto
+    fonts:
+    - asset: assets/fonts/Roboto-Regular.ttf
+  - family: MaterialIcons
+    fonts:
+    - asset: assets/fonts/MaterialIcons-Regular.ttf

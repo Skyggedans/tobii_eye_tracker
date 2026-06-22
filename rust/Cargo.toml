@@ -1,0 +1,13 @@
+[package]
+name = "tobii_hub_plugin"
+version = "0.1.0"
+edition = "2021"
+description = "flutter-rs embedder plugin bridging the tobiid Tobii Eye Tracker daemon to Dart"
+
+[lib]
+name = "tobii_hub_plugin"
+path = "src/lib.rs"
+
+[dependencies]
+flutter-engine = { path = "../../flutter-rs/flutter-engine" }
+serde = { version = "1", features = ["derive"] }
