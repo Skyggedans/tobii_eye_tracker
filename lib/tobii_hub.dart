@@ -23,11 +23,27 @@ class GazeSample {
       'GazeSample(ts: $timestampUs, valid: $valid, x: ${x.toStringAsFixed(3)}, y: ${y.toStringAsFixed(3)})';
 }
 
-/// A single head-pose sample. Position is in millimetres, rotation in radians
-/// (rx = pitch, ry = yaw, rz = roll).
+/// A single head-pose sample: the Stream Engine's head pose, absolute, in the
+/// display frame (origin at the centre of the screen, x to the right and y up
+/// as the user sees it, z out of the screen towards the user).
+///
+/// Position is in millimetres: a point on the camera's line of sight to the
+/// middle between the eyes, so turning the head moves it too. Rotation is in
+/// radians, Euler angles applied y, x, z (R = Ry·Rx·Rz): rx = pitch (+ chin
+/// up), ry = yaw (+ turning left), rz = roll (+ tilting towards the left
+/// shoulder), all zero when facing the screen square on. There is no rest
+/// pose to recenter: centre the pose in the app if it needs one.
+///
+/// The daemon sends one sample per tracker image (~33 Hz), whether it found a
+/// face or not. A value that is not valid holds no measurement; tobiid
+/// repeats the last valid one.
 class HeadSample {
   const HeadSample({
     required this.timestampUs,
+    required this.isPositionValid,
+    required this.isRxValid,
+    required this.isRyValid,
+    required this.isRzValid,
     required this.px,
     required this.py,
     required this.pz,
@@ -37,6 +53,10 @@ class HeadSample {
   });
 
   final int timestampUs;
+  final bool isPositionValid;
+  final bool isRxValid;
+  final bool isRyValid;
+  final bool isRzValid;
   final double px;
   final double py;
   final double pz;
@@ -44,8 +64,11 @@ class HeadSample {
   final double ry;
   final double rz;
 
+  /// Whether the position and all three angles are valid.
+  bool get isValid => isPositionValid && isRxValid && isRyValid && isRzValid;
+
   @override
-  String toString() => 'HeadSample(ts: $timestampUs, '
+  String toString() => 'HeadSample(ts: $timestampUs, valid: $isValid, '
       'pos: [${px.toStringAsFixed(1)}, ${py.toStringAsFixed(1)}, ${pz.toStringAsFixed(1)}] mm, '
       'rot: [${rx.toStringAsFixed(3)}, ${ry.toStringAsFixed(3)}, ${rz.toStringAsFixed(3)}] rad)';
 }
@@ -116,7 +139,7 @@ class TobiiHub {
   /// Normalized gaze position (0..1), origin top-left.
   Stream<GazeSample> get gaze => _gaze.stream;
 
-  /// Head pose (mm + radians).
+  /// Head pose (mm + radians, display frame), valid or not; see [HeadSample].
   Stream<HeadSample> get head => _head.stream;
 
   /// User presence in front of the tracker.
@@ -142,9 +165,6 @@ class TobiiHub {
   /// Stop streaming and disconnect from the daemon.
   Future<void> unsubscribe() => _channel.invokeMethod<void>('unsubscribe');
 
-  /// Ask the daemon to reset the head rest pose (head-tracking mode).
-  Future<void> recenter() => _channel.invokeMethod<void>('recenter');
-
   Future<dynamic> _onCall(MethodCall call) async {
     final args = (call.arguments as Map?)?.cast<Object?, Object?>() ??
         const <Object?, Object?>{};
@@ -164,6 +184,10 @@ class TobiiHub {
       case 'head':
         _head.add(HeadSample(
           timestampUs: i(args['ts']),
+          isPositionValid: b(args['pv']),
+          isRxValid: b(args['rxv']),
+          isRyValid: b(args['ryv']),
+          isRzValid: b(args['rzv']),
           px: d(args['px']),
           py: d(args['py']),
           pz: d(args['pz']),

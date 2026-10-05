@@ -48,10 +48,10 @@ tobii.status.listen((s) => print(s));          // subscribed / busy / closed / e
 
 // later:
 await tobii.unsubscribe();
-await tobii.recenter();                         // head-tracking: reset rest pose
 ```
 
-Streams: `gaze` (`GazeSample`), `head` (`HeadSample`, mm + radians), `presence`
+Streams: `gaze` (`GazeSample`), `head` (`HeadSample`: the Stream Engine's head
+pose, absolute, in the display frame, mm + radians, with validity), `presence`
 (`PresenceSample`), `status` (`TobiiStatus`).
 
 > The daemon serves **head** and **gaze/presence** in mutually exclusive modes.
@@ -84,10 +84,10 @@ Click **Start**, then look around — a teal dot tracks your gaze on the rectang
 ## Wire protocol
 
 Re-implemented (client half only) in [`rust/src/protocol.rs`](rust/src/protocol.rs),
-matching the `tobii` daemon's `src/ipc.rs`: length-prefixed binary frames over a
-Unix socket — `u32 LE length` + `1 byte tag` + body. Subscribe with a stream
-bitmask (head=1, gaze=2, presence=4); receive `HEAD` (0x20), `GAZE` (0x21) and
-`PRESENCE` (0x22) frames.
+matching the `tobii` daemon's `crates/tobii-ipc/src/lib.rs`: length-prefixed
+binary frames over a Unix socket — `u32 LE length` + `1 byte tag` + body.
+Subscribe with a `u32 LE` stream bitmask (gaze=2, presence=4, head pose=512);
+receive `GAZE` (0x21), `PRESENCE` (0x22) and `HEAD_POSE` (0x29) frames.
 
 ## Note on flutter-rs
 

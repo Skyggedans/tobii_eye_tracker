@@ -11,11 +11,12 @@
 //! Dart -> Rust methods:
 //!   - `subscribe` `{head: bool, gaze: bool, presence: bool}` — start streaming.
 //!   - `unsubscribe` — stop streaming and disconnect.
-//!   - `recenter` — ask the daemon to reset the head rest pose.
 //!
 //! Rust -> Dart methods (events):
 //!   - `gaze`     `{ts: int, valid: bool, x: double, y: double}` (x,y in 0..1)
-//!   - `head`     `{ts: int, px,py,pz: double (mm), rx,ry,rz: double (rad)}`
+//!   - `head`     `{ts: int, pv,rxv,ryv,rzv: bool, px,py,pz: double (mm),
+//!     rx,ry,rz: double (rad)}` (`pv` the position's validity, `rxv`..`rzv`
+//!     each angle's)
 //!   - `presence` `{ts: int, status: int}`
 //!   - `status`   `{state: String, message: String}`
 
@@ -35,8 +36,8 @@ use flutter_engine::FlutterEngine;
 use serde::{Deserialize, Serialize};
 
 use protocol::{
-    connect, connect_or_spawn, decode_server, encode_recenter, encode_subscribe, read_frame,
-    write_frame, ServerMsg, STREAM_GAZE, STREAM_HEAD, STREAM_PRESENCE,
+    connect_or_spawn, decode_server, encode_subscribe, read_frame, write_frame, ServerMsg,
+    STREAM_GAZE, STREAM_HEAD_POSE, STREAM_PRESENCE,
 };
 
 pub const PLUGIN_NAME: &str = "tobii_hub";
@@ -55,6 +56,10 @@ struct GazeEvent {
 #[derive(Serialize)]
 struct HeadEvent {
     ts: i64,
+    pv: bool,
+    rxv: bool,
+    ryv: bool,
+    rzv: bool,
     px: f64,
     py: f64,
     pz: f64,
@@ -130,9 +135,9 @@ impl MethodCallHandler for Handler {
         match call.method().as_str() {
             "subscribe" => {
                 let args: SubscribeArgs = call.args();
-                let mut streams = 0u8;
+                let mut streams = 0u32;
                 if args.head {
-                    streams |= STREAM_HEAD;
+                    streams |= STREAM_HEAD_POSE;
                 }
                 if args.gaze {
                     streams |= STREAM_GAZE;
@@ -151,10 +156,6 @@ impl MethodCallHandler for Handler {
                 self.inner.stop();
                 call.success_empty();
             }
-            "recenter" => {
-                recenter();
-                call.success_empty();
-            }
             _ => call.not_implemented(),
         }
     }
@@ -166,7 +167,7 @@ struct Inner {
 }
 
 impl Inner {
-    fn start(&self, streams: u8) {
+    fn start(&self, streams: u32) {
         // Drop any existing worker first (blocks until its thread has joined).
         self.stop();
 
@@ -222,7 +223,7 @@ impl Drop for Worker {
 }
 
 fn worker_loop(
-    streams: u8,
+    streams: u32,
     engine: FlutterEngine,
     stop: Arc<AtomicBool>,
     shutdown: Arc<Mutex<Option<UnixStream>>>,
@@ -295,8 +296,10 @@ fn dispatch(engine: &FlutterEngine, body: &[u8]) {
                 y: xy[1] as f64,
             },
         ),
-        Some(ServerMsg::Head {
+        Some(ServerMsg::HeadPose {
             ts_us,
+            position_valid,
+            rotation_valid,
             pos_mm,
             rot_rad,
         }) => emit(
@@ -304,6 +307,10 @@ fn dispatch(engine: &FlutterEngine, body: &[u8]) {
             "head",
             HeadEvent {
                 ts: ts_us,
+                pv: position_valid,
+                rxv: rotation_valid[0],
+                ryv: rotation_valid[1],
+                rzv: rotation_valid[2],
                 px: pos_mm[0] as f64,
                 py: pos_mm[1] as f64,
                 pz: pos_mm[2] as f64,
@@ -338,15 +345,5 @@ fn emit<T: Serialize>(engine: &FlutterEngine, method: &'static str, args: T) {
     let buf = STANDARD_CODEC.encode_method_call(&call);
     engine.run_on_platform_thread(move |eng| {
         eng.post_message(CHANNEL_NAME, &buf);
-    });
-}
-
-/// One-shot: connect to the daemon, ask it to recenter, and disconnect. Done on
-/// a detached thread so the caller (platform thread) never blocks.
-fn recenter() {
-    std::thread::spawn(|| {
-        if let Ok(mut stream) = connect() {
-            let _ = write_frame(&mut stream, &encode_recenter());
-        }
     });
 }

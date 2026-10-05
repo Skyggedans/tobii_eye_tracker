@@ -1,27 +1,29 @@
 //! Dependency-free client for the `tobiid` IPC socket.
 //!
-//! This mirrors the wire format defined by the `tobii` daemon (`src/ipc.rs`):
-//! length-prefixed binary frames over a Unix domain socket, one frame =
-//! `u32 LE length` + `1 byte tag` + body. We re-implement just the client half
-//! here so this plugin doesn't have to depend on the (heavy) `tobii` crate.
+//! This mirrors the wire format defined by the `tobii` daemon
+//! (`crates/tobii-ipc/src/lib.rs`): length-prefixed binary frames over a Unix
+//! domain socket, one frame = `u32 LE length` + `1 byte tag` + body. We
+//! re-implement just the client half here so this plugin doesn't have to
+//! depend on the (heavy) `tobii` crates.
 
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
-// Stream subscription bits (client -> daemon).
-pub const STREAM_HEAD: u8 = 1 << 0;
-pub const STREAM_GAZE: u8 = 1 << 1;
-pub const STREAM_PRESENCE: u8 = 1 << 2;
+// Stream subscription bits (client -> daemon), sent as a `u32 LE` mask.
+pub const STREAM_GAZE: u32 = 1 << 1;
+pub const STREAM_PRESENCE: u32 = 1 << 2;
+/// The Stream Engine's head pose (`HEAD_POSE`). It is past the mask's first
+/// byte, which is all a legacy one-byte SUBSCRIBE carries.
+pub const STREAM_HEAD_POSE: u32 = 1 << 9;
 
 // Frame tags.
-const TAG_SUBSCRIBE: u8 = 0x01; // client -> daemon: u8 streams
-const TAG_RECENTER: u8 = 0x02; // client -> daemon: reset the head rest pose
+const TAG_SUBSCRIBE: u8 = 0x01; // client -> daemon: u32 LE streams
 const TAG_SUBSCRIBED: u8 = 0x10; // daemon -> client: u8 ok(1)/busy(0)
-const TAG_HEAD: u8 = 0x20; // i64 ts, 3xf32 pos(mm), 3xf32 rot(rad)
 const TAG_GAZE: u8 = 0x21; // i64 ts, u8 valid, 2xf32 xy(0..1)
 const TAG_PRESENCE: u8 = 0x22; // i64 ts, u8 status
+const TAG_HEAD_POSE: u8 = 0x29; // i64 ts, u8 flags, 3xf32 pos(mm), 3xf32 rot(rad)
 
 /// Where the daemon listens. Per-user under the XDG runtime dir, else /tmp.
 pub fn socket_path() -> PathBuf {
@@ -74,10 +76,20 @@ fn spawn_daemon() {
 }
 
 /// A decoded sample as delivered by the daemon to a client.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ServerMsg {
     Subscribed { ok: bool },
-    Head { ts_us: i64, pos_mm: [f32; 3], rot_rad: [f32; 3] },
+    /// The Stream Engine's head pose: absolute, in the display frame, one per
+    /// tracker image whether a face was found or not. A value that is not
+    /// valid holds no measurement.
+    HeadPose {
+        ts_us: i64,
+        position_valid: bool,
+        /// The rotation's x, y and z.
+        rotation_valid: [bool; 3],
+        pos_mm: [f32; 3],
+        rot_rad: [f32; 3],
+    },
     Gaze { ts_us: i64, valid: bool, xy: [f32; 2] },
     Presence { ts_us: i64, status: u8 },
 }
@@ -102,12 +114,10 @@ pub fn read_frame(r: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(body))
 }
 
-pub fn encode_subscribe(streams: u8) -> Vec<u8> {
-    vec![TAG_SUBSCRIBE, streams]
-}
-
-pub fn encode_recenter() -> Vec<u8> {
-    vec![TAG_RECENTER]
+pub fn encode_subscribe(streams: u32) -> Vec<u8> {
+    let mut body = vec![TAG_SUBSCRIBE];
+    body.extend_from_slice(&streams.to_le_bytes());
+    body
 }
 
 fn rd_i64(b: &[u8], o: usize) -> i64 {
@@ -121,10 +131,13 @@ fn rd_f32(b: &[u8], o: usize) -> f32 {
 pub fn decode_server(body: &[u8]) -> Option<ServerMsg> {
     match *body.first()? {
         TAG_SUBSCRIBED if body.len() >= 2 => Some(ServerMsg::Subscribed { ok: body[1] != 0 }),
-        TAG_HEAD if body.len() >= 33 => Some(ServerMsg::Head {
+        // flags: bit 0 the position, bits 1..3 the rotation's x, y, z.
+        TAG_HEAD_POSE if body.len() >= 34 => Some(ServerMsg::HeadPose {
             ts_us: rd_i64(body, 1),
-            pos_mm: [rd_f32(body, 9), rd_f32(body, 13), rd_f32(body, 17)],
-            rot_rad: [rd_f32(body, 21), rd_f32(body, 25), rd_f32(body, 29)],
+            position_valid: body[9] & 1 != 0,
+            rotation_valid: [body[9] & 2 != 0, body[9] & 4 != 0, body[9] & 8 != 0],
+            pos_mm: [rd_f32(body, 10), rd_f32(body, 14), rd_f32(body, 18)],
+            rot_rad: [rd_f32(body, 22), rd_f32(body, 26), rd_f32(body, 30)],
         }),
         TAG_GAZE if body.len() >= 18 => Some(ServerMsg::Gaze {
             ts_us: rd_i64(body, 1),
@@ -136,5 +149,70 @@ pub fn decode_server(body: &[u8]) -> Option<ServerMsg> {
             status: body[9],
         }),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// tobiid reads the mask as `u32 LE`, so the head pose's bit 9 lands in
+    /// the second byte.
+    #[test]
+    fn subscribe_sends_a_u32_mask() {
+        assert_eq!(
+            encode_subscribe(STREAM_HEAD_POSE),
+            [TAG_SUBSCRIBE, 0x00, 0x02, 0x00, 0x00]
+        );
+        assert_eq!(
+            encode_subscribe(STREAM_GAZE | STREAM_PRESENCE),
+            [TAG_SUBSCRIBE, 0x06, 0x00, 0x00, 0x00]
+        );
+    }
+
+    /// A HEAD_POSE frame as tobiid writes it: valid but for the rotation's y.
+    fn head_pose_frame() -> Vec<u8> {
+        let mut body = vec![TAG_HEAD_POSE];
+        body.extend_from_slice(&9_613_320_391i64.to_le_bytes());
+        body.push(0b1011);
+        for v in [-12.5f32, 48.25, 612.75, 0.125, -0.375, 0.0625] {
+            body.extend_from_slice(&v.to_le_bytes());
+        }
+        body
+    }
+
+    #[test]
+    fn head_pose_decodes_each_field_and_flag() {
+        assert_eq!(
+            decode_server(&head_pose_frame()),
+            Some(ServerMsg::HeadPose {
+                ts_us: 9_613_320_391,
+                position_valid: true,
+                rotation_valid: [true, false, true],
+                pos_mm: [-12.5, 48.25, 612.75],
+                rot_rad: [0.125, -0.375, 0.0625],
+            })
+        );
+    }
+
+    /// One byte short is dropped; a tail a later tobiid may add is ignored,
+    /// and so are the flags' upper bits.
+    #[test]
+    fn a_short_head_pose_is_dropped_and_a_tail_ignored() {
+        let body = head_pose_frame();
+        assert_eq!(body.len(), 34);
+        assert_eq!(decode_server(&body[..33]), None);
+
+        let mut longer = body.clone();
+        longer[9] |= 0xf0;
+        longer.extend_from_slice(&[0xa5; 8]);
+        assert_eq!(decode_server(&longer), decode_server(&body));
+    }
+
+    /// HEAD (0x20), the daemon's retired head pose, is a tag this client no
+    /// longer knows.
+    #[test]
+    fn the_retired_head_frame_is_not_decoded() {
+        assert_eq!(decode_server(&[0x20; 33]), None);
     }
 }
