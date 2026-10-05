@@ -283,7 +283,13 @@ fn dispatch(engine: &FlutterEngine, body: &[u8]) {
             if ok {
                 emit_status(engine, "subscribed", String::new());
             } else {
-                emit_status(engine, "busy", "daemon is busy with the other mode".into());
+                emit_status(
+                    engine,
+                    "refused",
+                    "tobiid refused the subscription; only a tobiid older than this plugin \
+                     refuses one (restart it after installing a newer one)"
+                        .into(),
+                );
             }
         }
         Some(ServerMsg::Gaze { ts_us, valid, xy }) => emit(

@@ -92,7 +92,8 @@ class PresenceSample {
 class TobiiStatus {
   const TobiiStatus({required this.state, required this.message});
 
-  /// One of: `subscribed`, `busy`, `closed`, `error`.
+  /// One of: `subscribed`, `refused`, `closed`, `error`. Only a tobiid older
+  /// than this plugin refuses a subscription.
   final String state;
   final String message;
 
@@ -105,19 +106,14 @@ class TobiiStatus {
 
 /// Dart-side entry point for the `tobii_hub` flutter-rs plugin.
 ///
-/// Subscribe to one or more streams, then listen to [gaze], [head],
-/// [presence] and [status].
+/// Subscribe to one or more streams, in any mix, then listen to [gaze],
+/// [head], [presence] and [status].
 ///
 /// ```dart
 /// final tobii = TobiiHub.instance;
 /// await tobii.subscribe(gaze: true);
 /// tobii.gaze.listen((g) => print(g));
 /// ```
-///
-/// Note: the daemon serves head-pose and gaze in *mutually exclusive* modes, so
-/// you cannot subscribe to `head` and `gaze`/`presence` at the same time. If a
-/// requested mode conflicts with one already running, [status] emits a
-/// `busy` event.
 class TobiiHub {
   TobiiHub._() {
     _channel.setMethodCallHandler(_onCall);

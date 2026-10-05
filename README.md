@@ -38,13 +38,13 @@ import 'package:tobii_hub/tobii_hub.dart';
 
 final tobii = TobiiHub.instance;
 
-// gaze + presence, or head — head and gaze are mutually exclusive on the device.
+// any mix of gaze, presence and head pose.
 await tobii.subscribe(gaze: true, presence: true);
 
 tobii.gaze.listen((g) {
   if (g.valid) print('gaze: ${g.x}, ${g.y}'); // normalized 0..1, top-left origin
 });
-tobii.status.listen((s) => print(s));          // subscribed / busy / closed / error
+tobii.status.listen((s) => print(s));          // subscribed / refused / closed / error
 
 // later:
 await tobii.unsubscribe();
@@ -53,10 +53,6 @@ await tobii.unsubscribe();
 Streams: `gaze` (`GazeSample`), `head` (`HeadSample`: the Stream Engine's head
 pose, absolute, in the display frame, mm + radians, with validity), `presence`
 (`PresenceSample`), `status` (`TobiiStatus`).
-
-> The daemon serves **head** and **gaze/presence** in mutually exclusive modes.
-> If you subscribe to a mode that conflicts with one already running, `status`
-> emits a `busy` event.
 
 ## Requirements
 

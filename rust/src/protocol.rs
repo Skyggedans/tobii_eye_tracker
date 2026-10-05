@@ -20,7 +20,7 @@ pub const STREAM_HEAD_POSE: u32 = 1 << 9;
 
 // Frame tags.
 const TAG_SUBSCRIBE: u8 = 0x01; // client -> daemon: u32 LE streams
-const TAG_SUBSCRIBED: u8 = 0x10; // daemon -> client: u8 ok(1)/busy(0)
+const TAG_SUBSCRIBED: u8 = 0x10; // daemon -> client: u8 ok(1)/refused(0)
 const TAG_GAZE: u8 = 0x21; // i64 ts, u8 valid, 2xf32 xy(0..1)
 const TAG_PRESENCE: u8 = 0x22; // i64 ts, u8 status
 const TAG_HEAD_POSE: u8 = 0x29; // i64 ts, u8 flags, 3xf32 pos(mm), 3xf32 rot(rad)
