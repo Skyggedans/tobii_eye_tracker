@@ -353,3 +353,43 @@ fn emit<T: Serialize>(engine: &FlutterEngine, method: &'static str, args: T) {
         eng.post_message(CHANNEL_NAME, &buf);
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flutter_engine::codec::Value;
+
+    /// A `head` event carries the keys `TobiiHub._onCall` reads
+    /// (lib/tobii_hub.dart), each validity under its own key.
+    #[test]
+    fn a_head_event_carries_the_keys_dart_reads() {
+        let event = HeadEvent {
+            ts: 9_613_320_391,
+            pv: true,
+            rxv: true,
+            ryv: false,
+            rzv: true,
+            px: -12.5,
+            py: 48.25,
+            pz: 612.75,
+            rx: 0.125,
+            ry: -0.375,
+            rz: 0.0625,
+        };
+        let Ok(Value::Map(map)) = to_value(event) else {
+            panic!("a head event should encode to a map");
+        };
+        let mut keys: Vec<&str> = map.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+
+        assert_eq!(
+            keys,
+            ["pv", "px", "py", "pz", "rx", "rxv", "ry", "ryv", "rz", "rzv", "ts"]
+        );
+        for (key, valid) in [("pv", true), ("rxv", true), ("ryv", false), ("rzv", true)] {
+            assert_eq!(map.get(key), Some(&Value::Boolean(valid)), "{key}");
+        }
+        assert_eq!(map.get("pz"), Some(&Value::F64(612.75)));
+        assert_eq!(map.get("ry"), Some(&Value::F64(-0.375)));
+    }
+}
