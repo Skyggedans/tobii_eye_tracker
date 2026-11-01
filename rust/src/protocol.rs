@@ -78,7 +78,9 @@ fn spawn_daemon() {
 /// A decoded sample as delivered by the daemon to a client.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerMsg {
-    Subscribed { ok: bool },
+    Subscribed {
+        ok: bool,
+    },
     /// The Stream Engine's head pose: absolute, in the display frame, one per
     /// tracker image whether a face was found or not. A value that is not
     /// valid holds no measurement.
@@ -90,8 +92,15 @@ pub enum ServerMsg {
         pos_mm: [f32; 3],
         rot_rad: [f32; 3],
     },
-    Gaze { ts_us: i64, valid: bool, xy: [f32; 2] },
-    Presence { ts_us: i64, status: u8 },
+    Gaze {
+        ts_us: i64,
+        valid: bool,
+        xy: [f32; 2],
+    },
+    Presence {
+        ts_us: i64,
+        status: u8,
+    },
 }
 
 pub fn write_frame(w: &mut impl Write, body: &[u8]) -> io::Result<()> {

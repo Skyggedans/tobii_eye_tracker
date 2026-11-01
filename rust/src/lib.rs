@@ -29,8 +29,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use flutter_engine::channel::{MethodCall, MethodCallHandler, MethodChannel};
-use flutter_engine::codec::{MethodCall as CodecMethodCall, MethodCodec, STANDARD_CODEC};
 use flutter_engine::codec::value::to_value;
+use flutter_engine::codec::{MethodCall as CodecMethodCall, MethodCodec, STANDARD_CODEC};
 use flutter_engine::plugins::Plugin;
 use flutter_engine::FlutterEngine;
 use serde::{Deserialize, Serialize};
@@ -132,9 +132,19 @@ struct Handler {
 
 impl MethodCallHandler for Handler {
     fn on_method_call(&mut self, call: MethodCall) {
-        match call.method().as_str() {
+        match call.method() {
             "subscribe" => {
-                let args: SubscribeArgs = call.args();
+                // Dart can hand us anything; arguments that are not
+                // `{head, gaze, presence}` as bools are the caller's error,
+                // not ours, so they go back as one.
+                let args: SubscribeArgs = match call.args() {
+                    Ok(args) => args,
+                    Err(error) => {
+                        call.error("invalid_args", error.to_string(), ());
+                        return;
+                    }
+                };
+
                 let mut streams = 0u32;
                 if args.head {
                     streams |= STREAM_HEAD_POSE;
