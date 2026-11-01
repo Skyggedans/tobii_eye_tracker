@@ -4,8 +4,8 @@
 # Requires:
 #   - a Flutter SDK on PATH
 #   - libflutter_engine.so matching the SDK engine version (see step 1)
-#   - the tobiid daemon running (or `tobiid` / $TOBIID on PATH so it can be
-#     auto-spawned). Build it from ~/Work/tobii: `cargo build --bin tobiid`.
+#   - tobiid from tobii-linux: its socket-activated user service, or `tobiid`
+#     on PATH so that the plugin can start it.
 set -euo pipefail
 
 cd "$(dirname "$0")"

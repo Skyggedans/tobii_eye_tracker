@@ -19,8 +19,9 @@
 //!     each angle's)
 //!   - `presence` `{ts: int, status: int}`
 //!   - `status`   `{state: String, message: String}`
-
-mod protocol;
+//!
+//! The wire format is `tobii-ipc`'s, the client half of tobiid's protocol,
+//! taken from tobii-linux itself.
 
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -35,9 +36,9 @@ use flutter_engine::plugins::Plugin;
 use flutter_engine::FlutterEngine;
 use serde::{Deserialize, Serialize};
 
-use protocol::{
-    connect_or_spawn, decode_server, encode_subscribe, read_frame, write_frame, ServerMsg,
-    STREAM_GAZE, STREAM_HEAD_POSE, STREAM_PRESENCE,
+use tobii_ipc::{
+    connect_or_spawn, decode_server, encode_subscribe, read_frame, write_frame, HeadPose,
+    ServerMsg, STREAM_GAZE, STREAM_HEAD_POSE, STREAM_PRESENCE,
 };
 
 pub const PLUGIN_NAME: &str = "tobii_hub";
@@ -302,23 +303,31 @@ fn dispatch(engine: &FlutterEngine, body: &[u8]) {
                 );
             }
         }
-        Some(ServerMsg::Gaze { ts_us, valid, xy }) => emit(
+        // Dart has no use for the pupil diameters yet.
+        Some(ServerMsg::Gaze {
+            ts_us,
+            valid,
+            xy,
+            pupil_mm: _,
+        }) => emit(
             engine,
             "gaze",
             GazeEvent {
                 ts: ts_us,
                 valid,
-                x: xy[0] as f64,
-                y: xy[1] as f64,
+                x: f64::from(xy[0]),
+                y: f64::from(xy[1]),
             },
         ),
-        Some(ServerMsg::HeadPose {
+        // Every field by name, so a field tobii-ipc adds fails to compile
+        // here instead of going unseen.
+        Some(ServerMsg::HeadPose(HeadPose {
             ts_us,
             position_valid,
+            position_mm,
             rotation_valid,
-            pos_mm,
-            rot_rad,
-        }) => emit(
+            rotation_rad,
+        })) => emit(
             engine,
             "head",
             HeadEvent {
@@ -327,12 +336,12 @@ fn dispatch(engine: &FlutterEngine, body: &[u8]) {
                 rxv: rotation_valid[0],
                 ryv: rotation_valid[1],
                 rzv: rotation_valid[2],
-                px: pos_mm[0] as f64,
-                py: pos_mm[1] as f64,
-                pz: pos_mm[2] as f64,
-                rx: rot_rad[0] as f64,
-                ry: rot_rad[1] as f64,
-                rz: rot_rad[2] as f64,
+                px: f64::from(position_mm[0]),
+                py: f64::from(position_mm[1]),
+                pz: f64::from(position_mm[2]),
+                rx: f64::from(rotation_rad[0]),
+                ry: f64::from(rotation_rad[1]),
+                rz: f64::from(rotation_rad[2]),
             },
         ),
         Some(ServerMsg::Presence { ts_us, status }) => emit(
@@ -340,10 +349,14 @@ fn dispatch(engine: &FlutterEngine, body: &[u8]) {
             "presence",
             PresenceEvent {
                 ts: ts_us,
-                status: status as i64,
+                status: i64::from(status),
             },
         ),
-        None => {}
+        // tobiid sends a client the streams it subscribed to, plus replies to
+        // requests, which this plugin never makes. ServerMsg is
+        // #[non_exhaustive], so the arm also takes whatever a later tobii-ipc
+        // adds; a frame it cannot decode is None.
+        Some(_) | None => {}
     }
 }
 

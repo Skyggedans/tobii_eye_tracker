@@ -66,10 +66,11 @@ pose, absolute, in the display frame, mm + radians, with validity), `presence`
   from the fork [Skyggedans/flutter-rs](https://github.com/Skyggedans/flutter-rs),
   pinned by revision in both `Cargo.toml`s. The plugin needs the fork's
   `FlutterEngine::post_message`, which upstream flutter-rs does not have.
-- The `tobiid` daemon. Build it from the `tobii` project
-  (`cargo build --release --bin tobiid`) and either keep it running, install it
-  on `PATH`, or point `$TOBIID` at the binary — the plugin auto-spawns it if no
-  daemon is listening on the socket.
+- The `tobiid` daemon from
+  [tobii-linux](https://github.com/Skyggedans/tobii-linux), v0.1.0 or later
+  (the first with `HEAD_POSE`). Its packages install it as a socket-activated
+  user service; without that, the plugin starts a `tobiid` it finds next to the
+  running executable or on `PATH` when nothing listens on the socket.
 
 The socket lives at `$XDG_RUNTIME_DIR/tobiid.sock` (else `/tmp/tobiid.sock`).
 
@@ -91,11 +92,15 @@ under the rectangle say what each stream and the daemon are doing.
 
 ## Wire protocol
 
-Re-implemented (client half only) in [`rust/src/protocol.rs`](rust/src/protocol.rs),
-matching the `tobii` daemon's `crates/tobii-ipc/src/lib.rs`: length-prefixed
-binary frames over a Unix socket — `u32 LE length` + `1 byte tag` + body.
-Subscribe with a `u32 LE` stream bitmask (gaze=2, presence=4, head pose=512);
-receive `GAZE` (0x21), `PRESENCE` (0x22) and `HEAD_POSE` (0x29) frames.
+The plugin speaks tobiid's protocol through `tobii-ipc`, the client half of it,
+taken from [tobii-linux](https://github.com/Skyggedans/tobii-linux) by git at the
+tag `rust/Cargo.toml` names: length-prefixed binary frames over a Unix socket —
+`u32 LE length` + `1 byte tag` + body. It subscribes with a `u32 LE` stream
+bitmask (gaze=2, presence=4, head pose=512) and receives `GAZE` (0x21),
+`PRESENCE` (0x22) and `HEAD_POSE` (0x29) frames. tobii-linux tests the part of
+`tobii-ipc` this plugin uses (`crates/tobii-ipc/tests/out_of_tree_consumers.rs`),
+so a change there that would break the plugin fails in tobii-linux first; after
+that, moving the tag here is what brings it in.
 
 ## Note on flutter-rs
 

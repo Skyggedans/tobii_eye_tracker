@@ -14,3 +14,7 @@ path = "src/lib.rs"
 # how the worker thread reaches Dart.
 flutter-engine = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396b92084a62a383e9712c331272a38e6f8dda9" }
 serde = { version = "1", features = ["derive"] }
+# tobiid's client protocol, from the daemon's own repository rather than a
+# copy of it here. tobii-linux tests the part of it this plugin uses
+# (crates/tobii-ipc/tests/out_of_tree_consumers.rs).
+tobii-ipc = { git = "https://github.com/Skyggedans/tobii-linux", tag = "v0.4.1" }
