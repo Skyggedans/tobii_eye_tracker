@@ -4,7 +4,9 @@ version: 1.0.0+1
 publish_to: none
 
 environment:
-  # 3.12 for enum dot-shorthands (`.points`), used throughout the UI code.
+  # 3.12 for private named parameters (`required this._apply` in
+  # lib/track/subscription.dart); the enum dot-shorthands (`.points`) used
+  # throughout the UI code need only 3.10.
   sdk: ">=3.12.0 <4.0.0"
 
 dependencies:
