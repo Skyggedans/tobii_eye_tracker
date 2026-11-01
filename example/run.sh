@@ -10,20 +10,21 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-# 1. Locate libflutter_engine.so. Prefer a local .engine/, then fall back to the
-#    sibling flutter-app-template, then ~/flutter-engine-build.
+# 1. Locate libflutter_engine.so: $FLUTTER_ENGINE_LIB_DIR if it is set (the
+#    fork's build script reads it too), else .engine/ here, else the .engine/
+#    of a flutter-app-template checked out next to this repository.
 ENGINE_DIR=""
 for cand in \
+  "${FLUTTER_ENGINE_LIB_DIR:-}" \
   "$PWD/.engine" \
-  "$HOME/Work/flutter-app-template/.engine" \
-  "$HOME/flutter-engine-build"; do
-  if [[ -f "$cand/libflutter_engine.so" ]]; then
-    ENGINE_DIR="$cand"
+  "$PWD/../../flutter-app-template/.engine"; do
+  if [[ -n "$cand" && -f "$cand/libflutter_engine.so" ]]; then
+    ENGINE_DIR="$(cd "$cand" && pwd)"
     break
   fi
 done
 if [[ -z "$ENGINE_DIR" ]]; then
-  echo "Could not find libflutter_engine.so. Put it in $PWD/.engine/." >&2
+  echo "Could not find libflutter_engine.so. Set FLUTTER_ENGINE_LIB_DIR, or put it in $PWD/.engine/." >&2
   echo "Download (matching your SDK's bin/internal/engine.version):" >&2
   echo "  EV=\$(cat \"\$(dirname \"\$(dirname \"\$(readlink -f \"\$(which flutter)\")\")\")\"/bin/internal/engine.version)" >&2
   echo "  mkdir -p .engine && cd .engine" >&2

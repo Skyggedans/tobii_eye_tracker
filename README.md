@@ -81,14 +81,39 @@ cd example
 ./run.sh
 ```
 
-`run.sh` finds `libflutter_engine.so` (local `example/.engine/`, else the sibling
-`flutter-app-template/.engine`, else `~/flutter-engine-build`), compiles the Dart
-bundle, builds the Rust host with the engine on the link path, and launches it.
+`run.sh` takes `libflutter_engine.so` from `$FLUTTER_ENGINE_LIB_DIR` if it is
+set, else from `example/.engine/`, else from a `flutter-app-template/.engine`
+next to this repository, and prints how to download it when none has it. It
+then compiles the Dart bundle, builds the Rust host with the engine on the link
+path, and launches it.
 The app subscribes as it starts. The head, drawn as MediaPipe's canonical face
 (points or a wireframe), turns as yours does, and a dot follows your gaze on the
 same rectangle. **HEAD** and **GAZE** switch each layer and its subscription,
 **RECENTRE** takes the head's current pose as straight ahead, and the lines
 under the rectangle say what each stream and the daemon are doing.
+
+## Building and testing
+
+Whatever links, the plugin's tests and the host, needs `libflutter_engine.so`
+on the link path; `cargo check`, `cargo clippy` and the Dart tests do not.
+Fetch it once into `example/.engine/`, for the engine your Flutter SDK names:
+
+```bash
+EV=$(cat "$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")/bin/internal/engine.version")
+mkdir -p example/.engine
+curl -fSL -o example/.engine/emb.zip \
+  "https://storage.googleapis.com/flutter_infra_release/flutter/$EV/linux-x64/linux-x64-embedder.zip"
+unzip -o example/.engine/emb.zip libflutter_engine.so -d example/.engine
+```
+
+Then, from the repository's root (the fork's build script wants an absolute
+path):
+
+```bash
+export FLUTTER_ENGINE_LIB_DIR="$PWD/example/.engine" LD_LIBRARY_PATH="$PWD/example/.engine"
+(cd rust && cargo test && cargo clippy --all-targets)
+flutter test && (cd example && flutter test)
+```
 
 ## Wire protocol
 
