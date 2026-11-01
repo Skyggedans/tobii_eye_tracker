@@ -96,3 +96,11 @@ as `MethodChannel` "invoke method" calls and re-exposed as Dart `Stream`s. The
 background socket thread hops each emit onto the platform thread via
 `FlutterEngine::run_on_platform_thread` + `FlutterEngine::post_message` (a small
 public helper added to `flutter-engine` for out-of-tree plugins).
+
+## License
+
+MIT ([LICENSE](LICENSE)), except for what the example bundles from others:
+MediaPipe's canonical face model (`example/lib/canonical_face.dart` and
+`canonical_face_mesh.dart`) and the Roboto font (`example/assets/fonts/`), both
+Apache-2.0. Their licence texts and the notice are in
+[example/third_party/](example/third_party/).
