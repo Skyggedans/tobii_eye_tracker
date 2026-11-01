@@ -1,10 +1,11 @@
 name: tobii_hub_example
-description: Example app for the tobii_hub plugin — draws a rectangle and shows the live gaze point on it.
+description: Example app for the tobii_hub plugin — draws the live head pose and gaze point together on one rectangle.
 version: 1.0.0+1
 publish_to: none
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  # 3.12 for enum dot-shorthands (`.points`), used throughout the UI code.
+  sdk: ">=3.12.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -16,11 +17,13 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
+# The GLFW embedder resolves no system fonts, so every face the app uses has to
+# be bundled. Roboto only: the icons are painted (lib/ui/glyphs.dart), not set
+# from an icon font. Licence in third_party/roboto/.
 flutter:
   fonts:
   - family: Roboto
     fonts:
     - asset: assets/fonts/Roboto-Regular.ttf
-  - family: MaterialIcons
-    fonts:
-    - asset: assets/fonts/MaterialIcons-Regular.ttf
+    - asset: assets/fonts/Roboto-Medium.ttf
+      weight: 500

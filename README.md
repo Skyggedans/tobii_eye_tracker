@@ -18,7 +18,7 @@ to Dart as broadcast `Stream`s.
 |-------------|---------------------------------------------------------------------------|
 | `lib/`      | Dart API (`TobiiHub`, `GazeSample`, `HeadSample`, …).                      |
 | `rust/`     | The flutter-rs embedder plugin crate (`tobii_hub_plugin`, `TobiiPlugin`). |
-| `example/`  | A flutter-rs app that draws a rectangle and the live gaze point on it.     |
+| `example/`  | A flutter-rs app: the live head pose and gaze point on one rectangle.      |
 
 The "native" side of this plugin is **Rust running inside the embedder**, not a
 standard pubspec-managed platform plugin. You register it once at startup:
@@ -75,7 +75,11 @@ cd example
 `run.sh` finds `libflutter_engine.so` (local `example/.engine/`, else the sibling
 `flutter-app-template/.engine`, else `~/flutter-engine-build`), compiles the Dart
 bundle, builds the Rust host with the engine on the link path, and launches it.
-Click **Start**, then look around — a teal dot tracks your gaze on the rectangle.
+The app subscribes as it starts. The head, drawn as MediaPipe's canonical face
+(points or a wireframe), turns as yours does, and a dot follows your gaze on the
+same rectangle. **HEAD** and **GAZE** switch each layer and its subscription,
+**RECENTRE** takes the head's current pose as straight ahead, and the lines
+under the rectangle say what each stream and the daemon are doing.
 
 ## Wire protocol
 
