@@ -10,5 +10,7 @@ name = "tobii_hub_plugin"
 path = "src/lib.rs"
 
 [dependencies]
-flutter-engine = { path = "../../flutter-rs/flutter-engine" }
+# The fork: upstream flutter-rs has no FlutterEngine::post_message, which is
+# how the worker thread reaches Dart.
+flutter-engine = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396b92084a62a383e9712c331272a38e6f8dda9" }
 serde = { version = "1", features = ["derive"] }

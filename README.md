@@ -58,6 +58,14 @@ pose, absolute, in the display frame, mm + radians, with validity), `presence`
 
 - A Flutter SDK on `PATH` (built & tested against Flutter 3.44).
 - `libflutter_engine.so` matching your SDK's `bin/internal/engine.version`.
+- Rust, and libclang for the bindgen run of `flutter-engine-sys`. The plugin
+  builds on Rust 1.88; the example's host needs 1.95 (`flutter-glfw`), plus
+  pkg-config with the X11 and Wayland development packages, and cmake when
+  there is no system GLFW 3.4 to link.
+- Nothing else checked out next to this repository: the flutter-rs crates come
+  from the fork [Skyggedans/flutter-rs](https://github.com/Skyggedans/flutter-rs),
+  pinned by revision in both `Cargo.toml`s. The plugin needs the fork's
+  `FlutterEngine::post_message`, which upstream flutter-rs does not have.
 - The `tobiid` daemon. Build it from the `tobii` project
   (`cargo build --release --bin tobiid`) and either keep it running, install it
   on `PATH`, or point `$TOBIID` at the binary — the plugin auto-spawns it if no
