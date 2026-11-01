@@ -25,7 +25,7 @@ fn main() {
     let window_args = WindowArgs {
         width: 1280,
         height: 720,
-        title: "Tobii Hub — Gaze Demo",
+        title: "Tobii Hub",
         mode: WindowMode::Windowed,
     };
 
