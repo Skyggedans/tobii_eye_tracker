@@ -20,8 +20,8 @@
 //!   - `presence` `{ts: int, status: int}`
 //!   - `status`   `{state: String, message: String}`
 //!
-//! The wire format is `tobii-ipc`'s, the client half of tobiid's protocol,
-//! taken from tobii-linux itself.
+//! The wire format is `tobii-ipc`'s, the crate tobiid itself reads and writes
+//! it with, taken from tobii-linux by git.
 
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -135,9 +135,11 @@ impl MethodCallHandler for Handler {
     fn on_method_call(&mut self, call: MethodCall) {
         match call.method() {
             "subscribe" => {
-                // Dart can hand us anything; arguments that are not
-                // `{head, gaze, presence}` as bools are the caller's error,
-                // not ours, so they go back as one.
+                // Dart can hand us anything. Arguments that do not
+                // deserialize (null, a scalar, a head, gaze or presence that
+                // is not a bool) are the caller's error, not ours, so they go
+                // back as one. serde reads a list positionally and skips
+                // unknown keys, so those still subscribe.
                 let args: SubscribeArgs = match call.args() {
                     Ok(args) => args,
                     Err(error) => {

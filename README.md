@@ -92,15 +92,22 @@ under the rectangle say what each stream and the daemon are doing.
 
 ## Wire protocol
 
-The plugin speaks tobiid's protocol through `tobii-ipc`, the client half of it,
-taken from [tobii-linux](https://github.com/Skyggedans/tobii-linux) by git at the
-tag `rust/Cargo.toml` names: length-prefixed binary frames over a Unix socket —
+The plugin speaks tobiid's protocol through `tobii-ipc`, the crate tobiid itself
+reads and writes it with, taken from
+[tobii-linux](https://github.com/Skyggedans/tobii-linux) by git at the tag
+`rust/Cargo.toml` names: length-prefixed binary frames over a Unix socket —
 `u32 LE length` + `1 byte tag` + body. It subscribes with a `u32 LE` stream
 bitmask (gaze=2, presence=4, head pose=512) and receives `GAZE` (0x21),
-`PRESENCE` (0x22) and `HEAD_POSE` (0x29) frames. tobii-linux tests the part of
-`tobii-ipc` this plugin uses (`crates/tobii-ipc/tests/out_of_tree_consumers.rs`),
-so a change there that would break the plugin fails in tobii-linux first; after
-that, moving the tag here is what brings it in.
+`PRESENCE` (0x22) and `HEAD_POSE` (0x29) frames.
+
+tobii-linux tests the part of `tobii-ipc` this plugin uses
+(`crates/tobii-ipc/tests/out_of_tree_consumers.rs`, after v0.4.1): a change
+there that renames, retypes or removes an item the plugin takes, adds a field to
+one it destructures, or decodes the sample frames that test sends differently,
+fails in tobii-linux in the same change; after that, moving the tag here is what
+brings it in. A change of behaviour that keeps them is not caught there:
+`connect_or_spawn` starting tobiid, other values in the frames, or what tobiid
+sends for a stream.
 
 ## Note on flutter-rs
 
