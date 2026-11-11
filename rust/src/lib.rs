@@ -41,6 +41,8 @@ use tobii_ipc::{
     ServerMsg, STREAM_GAZE, STREAM_HEAD_POSE, STREAM_PRESENCE,
 };
 
+mod engine;
+
 pub const PLUGIN_NAME: &str = "tobii_hub";
 pub const CHANNEL_NAME: &str = "tobii_hub";
 
