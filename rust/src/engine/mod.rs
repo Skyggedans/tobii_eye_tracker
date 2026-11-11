@@ -1,3 +1,4 @@
 //! Runtime access to the Tobii Stream Engine shared library.
 
 pub(crate) mod ffi;
+pub(crate) mod loader;
