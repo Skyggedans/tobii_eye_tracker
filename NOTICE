@@ -1,0 +1,25 @@
+Tobii Hub
+=========
+
+Tobii Hub is released under the MIT licence; see LICENSE.
+
+Trademarks
+----------
+
+The application icon reproduces the Tobii eye mark, a trademark of Tobii AB.
+The mark is used to identify interoperability with Tobii devices, not to
+suggest affiliation with or endorsement by Tobii AB, and it is not covered
+by the MIT licence. See packaging/icons/README.md.
+
+Third-party components
+----------------------
+
+- MediaPipe models and notices: example/third_party/mediapipe/.
+- The Roboto font, Apache License 2.0: example/third_party/roboto/.
+- The Flutter engine, BSD-3-Clause, shipped as libflutter_engine.so /
+  flutter_engine.dll.
+
+The Tobii Stream Engine library (libtobii.so on Linux,
+tobii_stream_engine.dll on Windows) is not distributed with this
+application; it is supplied by the user's Tobii installation or by the
+tobii-linux packages.
