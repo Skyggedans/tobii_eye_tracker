@@ -11,3 +11,6 @@ build/
 # Engine libs (downloaded/built separately)
 **/.engine/
 **/.engine-release/
+
+# The fake Stream Engine built by rust/tests/fake-engine/build.sh
+rust/tests/fake-engine/*.so
