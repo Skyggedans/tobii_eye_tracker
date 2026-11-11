@@ -14,3 +14,6 @@ build/
 
 # The fake Stream Engine built by rust/tests/fake-engine/build.sh
 rust/tests/fake-engine/*.so
+
+# Packaging output (AppImage, NSIS staging)
+dist/
