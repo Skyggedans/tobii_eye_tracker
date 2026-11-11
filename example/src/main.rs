@@ -1,17 +1,40 @@
 use flutter_glfw::window::{WindowArgs, WindowMode};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tobii_hub_plugin::TobiiPlugin;
+
+mod paths;
+
+use paths::{resolve_assets, resolve_icu, Platform};
 
 fn main() {
     env_logger::init();
 
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        .unwrap_or_else(|| PathBuf::from("."));
+
     // Directory produced by `flutter build bundle` (contains kernel_blob.bin,
     // the asset manifest, fonts, ...).
-    let assets_dir = std::env::var("FLUTTER_ASSET_DIR").expect("FLUTTER_ASSET_DIR is not set");
+    let assets_dir = match resolve_assets(
+        &exe_dir,
+        std::env::var_os("FLUTTER_ASSET_DIR").map(PathBuf::from),
+        Platform::current(),
+    ) {
+        Ok(path) => path,
+        Err(error) => fail(&error),
+    };
 
     // Official engine builds ship `icudtl.dat` separately instead of linking it
     // into libflutter_engine, so the embedder has to be told where it lives.
-    let icu_data = std::env::var("FLUTTER_ICU_DATA").expect("FLUTTER_ICU_DATA is not set");
+    let icu_data = match resolve_icu(
+        &exe_dir,
+        std::env::var_os("FLUTTER_ICU_DATA").map(PathBuf::from),
+        Platform::current(),
+    ) {
+        Ok(path) => path,
+        Err(error) => fail(&error),
+    };
 
     let mut args = Vec::new();
     if let Ok(snapshot) = std::env::var("FLUTTER_AOT_SNAPSHOT") {
@@ -30,12 +53,7 @@ fn main() {
     };
 
     let window = desktop
-        .create_window_with_icu(
-            &window_args,
-            PathBuf::from(assets_dir),
-            PathBuf::from(icu_data),
-            args,
-        )
+        .create_window_with_icu(&window_args, assets_dir, icu_data, args)
         .expect("failed to create window");
 
     // Register the tobii_hub embedder plugin. This wires up the `tobii_hub`
@@ -43,4 +61,9 @@ fn main() {
     window.add_plugin(TobiiPlugin::default());
 
     window.run(None, None).expect("engine run failed");
+}
+
+fn fail(error: &impl std::fmt::Display) -> ! {
+    eprintln!("tobii-hub: {error}");
+    std::process::exit(1);
 }

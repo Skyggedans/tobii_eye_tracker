@@ -3,6 +3,11 @@ name = "tobii-hub-example"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+rust-version = "1.95"
+
+[[bin]]
+name = "tobii-hub"
+path = "src/main.rs"
 
 [dependencies]
 env_logger = "0.11"
@@ -11,3 +16,6 @@ flutter-engine = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396
 flutter-glfw = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396b92084a62a383e9712c331272a38e6f8dda9" }
 tobii_hub_plugin = { path = "../rust" }
 log = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

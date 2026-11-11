@@ -49,4 +49,4 @@ RUST_LOG="${RUST_LOG:-info}" \
 LD_LIBRARY_PATH="$ENGINE_DIR" \
 FLUTTER_ASSET_DIR="$PWD/build/flutter_assets" \
 FLUTTER_ICU_DATA="$ICU_DATA" \
-  ./target/debug/tobii-hub-example
+  ./target/debug/tobii-hub
