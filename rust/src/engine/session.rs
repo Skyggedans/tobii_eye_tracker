@@ -5,8 +5,8 @@
 //! mask commands. The backend is dropped — which is its shutdown — whenever
 //! the session ends, whether by `Stop`, a lost device or a refused call.
 
-// The plugin entry point (Task 6) and the real backend (Task 5) are this
-// module's consumers; until they land the compiler cannot see every use.
+// The real backend and the plugin are this module's consumers; a few handles
+// (`stop`, `Event` variants) are only reached from tests and error paths.
 #![allow(dead_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};

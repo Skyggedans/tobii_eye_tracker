@@ -5,8 +5,8 @@
 //! `tobii-linux` repository confirmed against the DLL. They are `#[repr(C)]`
 //! so a pointer handed over by the library can be read directly.
 
-// Everything here is consumed by `engine::loader` and `engine::real`, which
-// land in Tasks 3 and 5; until then the compiler sees no use.
+// The full ABI surface is mirrored here, including values that only tests or
+// a platform-specific path reach; the module keeps its dead-code allowance.
 #![allow(dead_code)]
 
 use std::ffi::{c_char, c_void};

@@ -16,10 +16,6 @@ flutter-engine = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396
 libloading = "0.8"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
-# tobiid's protocol, from the daemon's own repository rather than a copy of it
-# here. tobii-linux tests the part of it this plugin uses, after v0.4.1
-# (crates/tobii-ipc/tests/out_of_tree_consumers.rs).
-tobii-ipc = { git = "https://github.com/Skyggedans/tobii-linux", tag = "v0.4.1" }
 
 [dev-dependencies]
 tempfile = "3"

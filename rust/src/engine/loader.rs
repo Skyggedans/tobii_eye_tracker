@@ -6,8 +6,8 @@
 //! search with exactly one path. Whatever is found is asked for its version
 //! before anything else is created, and a library that is not 4.x is refused.
 
-// The real backend and the plugin entry point (Tasks 5 and 6) are this
-// module's consumers; until they land the compiler cannot see the use.
+// Some search paths and error variants are only reached from tests or from a
+// platform this build is not; the module keeps its dead-code allowance.
 #![allow(dead_code)]
 
 use std::ffi::{c_char, c_void};

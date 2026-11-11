@@ -6,8 +6,8 @@
 //! `tobii_device_process_callbacks`, which is the session thread, so the sink
 //! needs no further synchronization here.
 
-// The plugin entry point (Task 6) builds the factory; until it lands the
-// compiler cannot see that use.
+// `RealFactory::new` is the tests' constructor; the plugin builds through
+// `from_process`, so the allowance stays for the seam.
 #![allow(dead_code)]
 
 use std::ffi::{c_char, c_void, CStr, CString};

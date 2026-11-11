@@ -1,10 +1,11 @@
-//! `tobii_hub` — a flutter-rs embedder plugin that bridges the `tobiid` Tobii
-//! Eye Tracker daemon to Dart.
+//! `tobii_hub` — a flutter-rs embedder plugin that bridges the Tobii Stream
+//! Engine to Dart.
 //!
-//! It connects to the daemon's Unix socket, subscribes to the requested streams
-//! (head pose / gaze / presence) and forwards every decoded sample to Dart as a
-//! `MethodChannel` call on the `tobii_hub` channel. On the Dart side those calls
-//! are surfaced as broadcast `Stream`s (see the `tobii_hub` Dart package).
+//! It loads the Stream Engine (the library Tobii's own software uses),
+//! subscribes to the requested streams (head pose / gaze / presence) on a
+//! session thread and forwards every sample to Dart as a `MethodChannel` call
+//! on the `tobii_hub` channel. On the Dart side those calls are surfaced as
+//! broadcast `Stream`s (see the `tobii_hub` Dart package).
 //!
 //! Channel: `tobii_hub` (standard codec).
 //!
@@ -19,69 +20,25 @@
 //!     each angle's)
 //!   - `presence` `{ts: int, status: int}`
 //!   - `status`   `{state: String, message: String}`
-//!
-//! The wire format is `tobii-ipc`'s, the crate tobiid itself reads and writes
-//! it with, taken from tobii-linux by git.
 
-use std::net::Shutdown;
-use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use flutter_engine::channel::{MethodCall, MethodCallHandler, MethodChannel};
 use flutter_engine::codec::value::to_value;
-use flutter_engine::codec::{MethodCall as CodecMethodCall, MethodCodec, STANDARD_CODEC};
+use flutter_engine::codec::{MethodCall as CodecMethodCall, MethodCodec, Value, STANDARD_CODEC};
 use flutter_engine::plugins::Plugin;
 use flutter_engine::FlutterEngine;
 use serde::{Deserialize, Serialize};
 
-use tobii_ipc::{
-    connect_or_spawn, decode_server, encode_subscribe, read_frame, write_frame, HeadPose,
-    ServerMsg, STREAM_GAZE, STREAM_HEAD_POSE, STREAM_PRESENCE,
-};
+use crate::engine::session::{Event, Session, StatusKind, StreamMask};
+use crate::engine::RealFactory;
+use events::{GazeEvent, HeadEvent, PresenceEvent, StatusEvent};
 
 mod engine;
+mod events;
 
 pub const PLUGIN_NAME: &str = "tobii_hub";
 pub const CHANNEL_NAME: &str = "tobii_hub";
-
-// ---- Event payloads sent to Dart -------------------------------------------
-
-#[derive(Serialize)]
-struct GazeEvent {
-    ts: i64,
-    valid: bool,
-    x: f64,
-    y: f64,
-}
-
-#[derive(Serialize)]
-struct HeadEvent {
-    ts: i64,
-    pv: bool,
-    rxv: bool,
-    ryv: bool,
-    rzv: bool,
-    px: f64,
-    py: f64,
-    pz: f64,
-    rx: f64,
-    ry: f64,
-    rz: f64,
-}
-
-#[derive(Serialize)]
-struct PresenceEvent {
-    ts: i64,
-    status: i64,
-}
-
-#[derive(Serialize)]
-struct StatusEvent {
-    state: &'static str,
-    message: String,
-}
 
 // ---- Inbound method arguments ----------------------------------------------
 
@@ -106,7 +63,7 @@ impl Default for TobiiPlugin {
         Self {
             inner: Arc::new(Inner {
                 engine: Mutex::new(None),
-                worker: Mutex::new(None),
+                session: Mutex::new(None),
             }),
         }
     }
@@ -118,7 +75,11 @@ impl Plugin for TobiiPlugin {
     }
 
     fn init(&mut self, engine: &FlutterEngine) {
-        *self.inner.engine.lock().unwrap() = Some(engine.clone());
+        *self
+            .inner
+            .engine
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(engine.clone());
         engine.register_channel(MethodChannel::new(
             CHANNEL_NAME,
             Handler {
@@ -149,22 +110,14 @@ impl MethodCallHandler for Handler {
                         return;
                     }
                 };
-
-                let mut streams = 0u32;
-                if args.head {
-                    streams |= STREAM_HEAD_POSE;
-                }
-                if args.gaze {
-                    streams |= STREAM_GAZE;
-                }
-                if args.presence {
-                    streams |= STREAM_PRESENCE;
-                }
-                if streams == 0 {
-                    call.error("invalid_args", "no streams requested", ());
-                    return;
-                }
-                self.inner.start(streams);
+                let mask = match mask_from_args(&args) {
+                    Ok(mask) => mask,
+                    Err(message) => {
+                        call.error("invalid_args", message, ());
+                        return;
+                    }
+                };
+                self.inner.start(mask);
                 call.success_empty();
             }
             "unsubscribe" => {
@@ -176,204 +129,131 @@ impl MethodCallHandler for Handler {
     }
 }
 
+fn mask_from_args(args: &SubscribeArgs) -> Result<StreamMask, String> {
+    let mask = StreamMask {
+        head: args.head,
+        gaze: args.gaze,
+        presence: args.presence,
+    };
+    if mask.is_empty() {
+        Err("no streams requested".into())
+    } else {
+        Ok(mask)
+    }
+}
+
 struct Inner {
     engine: Mutex<Option<FlutterEngine>>,
-    worker: Mutex<Option<Worker>>,
+    session: Mutex<Option<Session>>,
 }
 
 impl Inner {
-    fn start(&self, streams: u32) {
-        // Drop any existing worker first (blocks until its thread has joined).
-        self.stop();
-
-        let Some(engine) = self.engine.lock().unwrap().clone() else {
+    /// Starts streaming: a live session only has its mask changed, a dead or
+    /// absent one is replaced by a fresh session on the Stream Engine.
+    fn start(&self, mask: StreamMask) {
+        let Some(engine) = self
+            .engine
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+        else {
             return;
         };
+        let sink = make_sink(engine.clone());
+        if let Err(error) = self.start_session(mask, move |mask| {
+            Session::start(Arc::new(RealFactory::from_process()), mask, sink)
+        }) {
+            emit_status(
+                &engine,
+                StatusKind::Error(format!(
+                    "could not start the Stream Engine session: {error}"
+                )),
+            );
+        }
+    }
 
-        let stop = Arc::new(AtomicBool::new(false));
-        let shutdown: Arc<Mutex<Option<UnixStream>>> = Arc::new(Mutex::new(None));
-
-        let handle = {
-            let stop = stop.clone();
-            let shutdown = shutdown.clone();
-            std::thread::Builder::new()
-                .name("tobii-hub-worker".into())
-                .spawn(move || worker_loop(streams, engine, stop, shutdown))
-                .expect("failed to spawn tobii-hub worker thread")
-        };
-
-        *self.worker.lock().unwrap() = Some(Worker {
-            stop,
-            shutdown,
-            handle: Some(handle),
-        });
+    /// Reuses a session that is still alive and replaces one that ended.
+    /// `spawn` is a parameter so tests can drive this without a tracker.
+    fn start_session(
+        &self,
+        mask: StreamMask,
+        spawn: impl FnOnce(StreamMask) -> std::io::Result<Session>,
+    ) -> std::io::Result<()> {
+        let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(existing) = session.as_ref() {
+            if existing.set_mask(mask).is_ok() {
+                return Ok(());
+            }
+        }
+        if let Some(old) = session.take() {
+            drop(old);
+        }
+        *session = Some(spawn(mask)?);
+        Ok(())
     }
 
     fn stop(&self) {
-        if let Some(worker) = self.worker.lock().unwrap().take() {
-            drop(worker); // Worker::drop signals + unblocks + joins the thread.
-        }
+        let _ = self
+            .session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
     }
 }
 
-/// A running socket-reader thread plus the means to stop it.
-struct Worker {
-    stop: Arc<AtomicBool>,
-    /// Filled in by the worker thread once connected, so a stop can `shutdown()`
-    /// the socket and unblock the thread's blocking `read`.
-    shutdown: Arc<Mutex<Option<UnixStream>>>,
-    handle: Option<JoinHandle<()>>,
+/// Builds the sink every sample and status reaches on its way to Dart.
+fn make_sink(engine: FlutterEngine) -> Arc<dyn Fn(Event) + Send + Sync> {
+    Arc::new(move |event: Event| {
+        let (method, args) = channel_event(event);
+        emit_value(&engine, method, args);
+    })
 }
 
-impl Drop for Worker {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(stream) = self.shutdown.lock().unwrap().take() {
-            let _ = stream.shutdown(Shutdown::Both);
-        }
-        if let Some(handle) = self.handle.take() {
-            let _ = handle.join();
-        }
-    }
-}
-
-fn worker_loop(
-    streams: u32,
-    engine: FlutterEngine,
-    stop: Arc<AtomicBool>,
-    shutdown: Arc<Mutex<Option<UnixStream>>>,
-) {
-    if stop.load(Ordering::Relaxed) {
-        return;
-    }
-    let mut stream = match connect_or_spawn() {
-        Ok(s) => s,
-        Err(e) => {
-            emit_status(&engine, "error", format!("connect failed: {e}"));
-            return;
-        }
-    };
-    // Hand a clone to the Worker so a stop can unblock our blocking read.
-    if let Ok(clone) = stream.try_clone() {
-        *shutdown.lock().unwrap() = Some(clone);
-    }
-    if stop.load(Ordering::Relaxed) {
-        return;
-    }
-    if let Err(e) = write_frame(&mut stream, &encode_subscribe(streams)) {
-        emit_status(&engine, "error", format!("subscribe failed: {e}"));
-        return;
-    }
-
-    loop {
-        if stop.load(Ordering::Relaxed) {
-            break;
-        }
-        match read_frame(&mut stream) {
-            Ok(None) => {
-                if !stop.load(Ordering::Relaxed) {
-                    emit_status(&engine, "closed", "daemon closed the connection".into());
-                }
-                break;
-            }
-            Ok(Some(body)) => {
-                if stop.load(Ordering::Relaxed) {
-                    break;
-                }
-                dispatch(&engine, &body);
-            }
-            Err(e) => {
-                if !stop.load(Ordering::Relaxed) {
-                    emit_status(&engine, "error", format!("read error: {e}"));
-                }
-                break;
-            }
-        }
-    }
-}
-
-fn dispatch(engine: &FlutterEngine, body: &[u8]) {
-    match decode_server(body) {
-        Some(ServerMsg::Subscribed { ok }) => {
-            if ok {
-                emit_status(engine, "subscribed", String::new());
-            } else {
-                emit_status(
-                    engine,
-                    "refused",
-                    "tobiid refused the subscription; only a tobiid older than this plugin \
-                     refuses one (restart it after installing a newer one)"
-                        .into(),
-                );
-            }
-        }
-        // Dart has no use for the pupil diameters yet.
-        Some(ServerMsg::Gaze {
-            ts_us,
-            valid,
-            xy,
-            pupil_mm: _,
-        }) => emit(
-            engine,
+/// The method name and payload a session event becomes.
+fn channel_event(event: Event) -> (&'static str, Value) {
+    match event {
+        Event::Gaze(point) => (
             "gaze",
-            GazeEvent {
-                ts: ts_us,
-                valid,
-                x: f64::from(xy[0]),
-                y: f64::from(xy[1]),
-            },
+            to_value(GazeEvent::from(point)).expect("a gaze event encodes to a value"),
         ),
-        // Every field by name, so a field tobii-ipc adds fails to compile
-        // here instead of going unseen.
-        Some(ServerMsg::HeadPose(HeadPose {
-            ts_us,
-            position_valid,
-            position_mm,
-            rotation_valid,
-            rotation_rad,
-        })) => emit(
-            engine,
+        Event::Head(pose) => (
             "head",
-            HeadEvent {
-                ts: ts_us,
-                pv: position_valid,
-                rxv: rotation_valid[0],
-                ryv: rotation_valid[1],
-                rzv: rotation_valid[2],
-                px: f64::from(position_mm[0]),
-                py: f64::from(position_mm[1]),
-                pz: f64::from(position_mm[2]),
-                rx: f64::from(rotation_rad[0]),
-                ry: f64::from(rotation_rad[1]),
-                rz: f64::from(rotation_rad[2]),
-            },
+            to_value(HeadEvent::from(pose)).expect("a head event encodes to a value"),
         ),
-        Some(ServerMsg::Presence { ts_us, status }) => emit(
-            engine,
+        Event::Presence {
+            status,
+            timestamp_us,
+        } => (
             "presence",
-            PresenceEvent {
-                ts: ts_us,
-                status: i64::from(status),
-            },
+            to_value(PresenceEvent::from((status, timestamp_us)))
+                .expect("a presence event encodes to a value"),
         ),
-        // tobiid sends a client the streams it subscribed to, plus replies to
-        // requests, which this plugin never makes. ServerMsg is
-        // #[non_exhaustive], so the arm also takes whatever a later tobii-ipc
-        // adds; a frame it cannot decode is None.
-        Some(_) | None => {}
+        Event::Status(kind) => (
+            "status",
+            to_value(StatusEvent::from(kind)).expect("a status event encodes to a value"),
+        ),
     }
 }
 
-fn emit_status(engine: &FlutterEngine, state: &'static str, message: String) {
-    emit(engine, "status", StatusEvent { state, message });
+fn emit_status(engine: &FlutterEngine, kind: StatusKind) {
+    emit(engine, "status", StatusEvent::from(kind));
 }
 
 /// Encode a `MethodChannel` "invoke method" call and post it to Dart. Safe to
 /// call from any thread: the actual send is hopped onto the platform thread.
 fn emit<T: Serialize>(engine: &FlutterEngine, method: &'static str, args: T) {
+    emit_value(
+        engine,
+        method,
+        to_value(args).expect("failed to encode tobii event"),
+    );
+}
+
+/// The same post, for a payload that is already a codec value.
+fn emit_value(engine: &FlutterEngine, method: &'static str, args: Value) {
     let call = CodecMethodCall {
         method: method.to_string(),
-        args: to_value(args).expect("failed to encode tobii event"),
+        args,
     };
     let buf = STANDARD_CODEC.encode_method_call(&call);
     engine.run_on_platform_thread(move |eng| {
@@ -384,39 +264,106 @@ fn emit<T: Serialize>(engine: &FlutterEngine, method: &'static str, args: T) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flutter_engine::codec::Value;
+    use crate::engine::session::{Backend, BackendError, BackendFactory, Sample};
+    use std::sync::PoisonError;
 
-    /// A `head` event carries the keys `TobiiHub._onCall` reads
-    /// (lib/tobii_hub.dart), each validity under its own key.
-    #[test]
-    fn a_head_event_carries_the_keys_dart_reads() {
-        let event = HeadEvent {
-            ts: 9_613_320_391,
-            pv: true,
-            rxv: true,
-            ryv: false,
-            rzv: true,
-            px: -12.5,
-            py: 48.25,
-            pz: 612.75,
-            rx: 0.125,
-            ry: -0.375,
-            rz: 0.0625,
-        };
-        let Ok(Value::Map(map)) = to_value(event) else {
-            panic!("a head event should encode to a map");
-        };
-        let mut keys: Vec<&str> = map.keys().map(String::as_str).collect();
-        keys.sort_unstable();
+    struct IdleFactory;
 
-        assert_eq!(
-            keys,
-            ["pv", "px", "py", "pz", "rx", "rxv", "ry", "ryv", "rz", "rzv", "ts"]
-        );
-        for (key, valid) in [("pv", true), ("rxv", true), ("ryv", false), ("rzv", true)] {
-            assert_eq!(map.get(key), Some(&Value::Boolean(valid)), "{key}");
+    impl BackendFactory for IdleFactory {
+        fn create(
+            &self,
+            _sink: Arc<dyn Fn(Sample) + Send + Sync>,
+        ) -> Result<Box<dyn Backend>, BackendError> {
+            Ok(Box::new(Idle))
         }
-        assert_eq!(map.get("pz"), Some(&Value::F64(612.75)));
-        assert_eq!(map.get("ry"), Some(&Value::F64(-0.375)));
+    }
+
+    struct Idle;
+
+    impl Backend for Idle {
+        fn set_mask(&mut self, _mask: StreamMask) -> Result<(), BackendError> {
+            Ok(())
+        }
+
+        fn process(&mut self) -> Result<(), BackendError> {
+            Ok(())
+        }
+    }
+
+    struct DeadFactory;
+
+    impl BackendFactory for DeadFactory {
+        fn create(
+            &self,
+            _sink: Arc<dyn Fn(Sample) + Send + Sync>,
+        ) -> Result<Box<dyn Backend>, BackendError> {
+            Err(BackendError::Message("no engine".into()))
+        }
+    }
+
+    fn idle_session(mask: StreamMask) -> std::io::Result<Session> {
+        Session::start(Arc::new(IdleFactory), mask, Arc::new(|_| {}))
+    }
+
+    fn inner_without_engine() -> Inner {
+        Inner {
+            engine: Mutex::new(None),
+            session: Mutex::new(None),
+        }
+    }
+
+    #[test]
+    fn an_empty_subscribe_is_rejected() {
+        assert_eq!(
+            mask_from_args(&SubscribeArgs::default()).unwrap_err(),
+            "no streams requested"
+        );
+    }
+
+    #[test]
+    fn a_live_session_is_reused_without_spawning() {
+        let inner = inner_without_engine();
+        let mask = StreamMask {
+            presence: true,
+            gaze: false,
+            head: false,
+        };
+        inner
+            .start_session(mask, idle_session)
+            .expect("first spawn");
+        let mut spawns = 0;
+        inner
+            .start_session(mask, |mask| {
+                spawns += 1;
+                idle_session(mask)
+            })
+            .expect("reuse");
+        assert_eq!(spawns, 0);
+    }
+
+    #[test]
+    fn a_dead_session_is_replaced_on_the_next_start_session() {
+        let inner = inner_without_engine();
+        let mask = StreamMask {
+            presence: true,
+            gaze: false,
+            head: false,
+        };
+        let dead =
+            Session::start(Arc::new(DeadFactory), mask, Arc::new(|_| {})).expect("thread starts");
+        while !dead.is_finished() {
+            std::thread::yield_now();
+        }
+        *inner.session.lock().unwrap_or_else(PoisonError::into_inner) = Some(dead);
+        let mut spawns = 0;
+        inner
+            .start_session(mask, |mask| {
+                spawns += 1;
+                idle_session(mask)
+            })
+            .expect("replacement");
+        assert_eq!(spawns, 1);
+        let stored = inner.session.lock().unwrap_or_else(PoisonError::into_inner);
+        assert!(stored.as_ref().is_some_and(|s| !s.is_finished()));
     }
 }

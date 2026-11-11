@@ -1240,14 +1240,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tobii-ipc"
-version = "0.4.1"
-source = "git+https://github.com/Skyggedans/tobii-linux?tag=v0.4.1#cb452d3b6786fe8d0943d92307bb7204952d7ea0"
-dependencies = [
- "libc",
-]
-
-[[package]]
 name = "tobii_hub_plugin"
 version = "0.1.0"
 dependencies = [
@@ -1255,7 +1247,6 @@ dependencies = [
  "libloading",
  "serde",
  "thiserror",
- "tobii-ipc",
 ]
 
 [[package]]
