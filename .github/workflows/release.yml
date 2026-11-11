@@ -19,7 +19,7 @@ jobs:
           channel: stable
           cache: true
       - name: system dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libclang-dev libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libglfw3-dev librsvg2-bin patchelf desktop-file-utils appstream
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libclang-dev libx11-dev libxinerama-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libglfw3-dev librsvg2-bin patchelf desktop-file-utils appstream
       - name: Flutter embedder
         run: |
           EV=$(cat "$FLUTTER_ROOT/bin/internal/engine.version")
