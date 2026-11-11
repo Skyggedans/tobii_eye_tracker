@@ -51,3 +51,44 @@ jobs:
         with:
           name: linux-appimage
           path: dist/*.AppImage
+
+  windows-nsis:
+    runs-on: windows-2022
+    env:
+      FLUTTER_ENGINE_LIB_DIR: ${{ github.workspace }}\.engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - name: NSIS
+        run: choco install nsis -y --no-progress; echo "C:\Program Files (x86)\NSIS" >> $env:GITHUB_PATH
+      - name: Flutter embedder
+        shell: pwsh
+        run: |
+          $ev = Get-Content "$env:FLUTTER_ROOT\bin\internal\engine.version"
+          Invoke-WebRequest -Uri "https://storage.googleapis.com/flutter_infra_release/flutter/$ev/windows-x64/windows-x64-embedder.zip" -OutFile engine.zip
+          Expand-Archive engine.zip -DestinationPath "$env:FLUTTER_ENGINE_LIB_DIR"
+          if (!(Test-Path "$env:FLUTTER_ENGINE_LIB_DIR\flutter_engine.lib")) {
+            Copy-Item "$env:FLUTTER_ENGINE_LIB_DIR\flutter_engine.dll.lib" "$env:FLUTTER_ENGINE_LIB_DIR\flutter_engine.lib"
+          }
+      - name: tests
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:FLUTTER_ENGINE_LIB_DIR;$env:PATH"
+          cd rust; cargo test --locked
+          cd ..; flutter pub get; flutter test
+      - name: installer
+        shell: pwsh
+        run: |
+          cd example; flutter pub get; cd ..
+          pwsh -File packaging/windows/build.ps1 -EngineDir "$env:FLUTTER_ENGINE_LIB_DIR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-nsis
+          path: dist/*-setup.exe
