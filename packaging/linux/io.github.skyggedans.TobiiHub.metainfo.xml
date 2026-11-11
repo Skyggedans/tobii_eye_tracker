@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.skyggedans.TobiiHub</id>
+  <name>Tobii Hub</name>
+  <summary>Live head pose, gaze and presence from a Tobii eye tracker</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Tobii Hub connects to a Tobii eye tracker through the Tobii Stream Engine and shows live head pose, gaze and presence data in a small desktop window. It is a client of the tobii-linux stack and needs both the installed Stream Engine library and the daemon; it bundles neither.</p>
+  </description>
+  <launchable type="desktop-id">io.github.skyggedans.TobiiHub.desktop</launchable>
+  <provides>
+    <binary>tobii-hub</binary>
+  </provides>
+  <url type="homepage">https://github.com/Skyggedans/tobii-hub</url>
+  <developer id="io.github.skyggedans">
+    <name>Skyggedans</name>
+  </developer>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-11-11"/>
+  </releases>
+</component>

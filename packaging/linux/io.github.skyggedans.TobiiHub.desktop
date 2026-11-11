@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tobii Hub
+GenericName=Eye Tracker Hub
+Comment=Live head pose, gaze and presence from a Tobii eye tracker
+Exec=tobii-hub
+Icon=io.github.skyggedans.TobiiHub
+Terminal=false
+Categories=Utility;Science;
+StartupWMClass=tobii-hub
