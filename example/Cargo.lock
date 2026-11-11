@@ -1239,7 +1239,7 @@ dependencies = [
 
 [[package]]
 name = "tobii-hub-example"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "env_logger",
  "flutter-engine",
@@ -1252,7 +1252,7 @@ dependencies = [
 
 [[package]]
 name = "tobii_hub_plugin"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flutter-engine",
  "libloading",

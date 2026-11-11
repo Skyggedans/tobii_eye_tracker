@@ -1,6 +1,6 @@
 name: tobii_hub
-description: Dart API for the tobii_hub flutter-rs plugin — streams Tobii Eye Tracker gaze, head pose and presence from the tobiid daemon.
-version: 0.1.0
+description: Dart API for the tobii_hub flutter-rs plugin — streams Tobii Eye Tracker gaze, head pose and presence from the Tobii Stream Engine.
+version: 0.2.0
 publish_to: none
 
 environment:

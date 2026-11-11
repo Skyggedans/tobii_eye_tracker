@@ -1,15 +1,21 @@
 # tobii_hub
 
 A [flutter-rs](https://github.com/flutter-rs/flutter-rs) plugin that bridges the
-**Tobii Eye Tracker** to Dart. It connects to the `tobiid` daemon's Unix socket,
-subscribes to the head-pose / gaze / presence streams and surfaces every sample
-to Dart as broadcast `Stream`s.
+**Tobii Eye Tracker** to Dart through the Tobii **Stream Engine** C API. The
+library is loaded at run time — `libtobii.so` on Linux (from an installed
+[tobii-linux](https://github.com/Skyggedans/tobii-linux)),
+`tobii_stream_engine.dll` on Windows (from the user's Tobii software) — and the
+plugin subscribes to the head-pose / gaze / presence streams, surfacing every
+sample to Dart as broadcast `Stream`s.
 
 ```
- Tobii device ──> tobiid (daemon) ──unix socket──> tobii_hub (Rust plugin)
-                                                        │ MethodChannel "tobii_hub"
-                                                        ▼
-                                                   TobiiHub (Dart)  ──> Stream<GazeSample> …
+ Tobii tracker ──> Stream Engine library (loaded at run time)
+                          │  gaze / head pose / presence callbacks
+                          ▼
+                   tobii_hub (Rust plugin)
+                          │ MethodChannel "tobii_hub"
+                          ▼
+                   TobiiHub (Dart)  ──> Stream<GazeSample> …
 ```
 
 ## Layout
@@ -56,8 +62,9 @@ pose, absolute, in the display frame, mm + radians, with validity), `presence`
 
 ## Requirements
 
-- A Flutter SDK on `PATH` (built & tested against Flutter 3.44).
-- `libflutter_engine.so` matching your SDK's `bin/internal/engine.version`.
+- A Flutter SDK on `PATH` (built & tested against Flutter 3.44.2).
+- `libflutter_engine.so` on Linux, `flutter_engine.dll` on Windows, matching
+  your SDK's `bin/internal/engine.version`.
 - Rust, and libclang for the bindgen run of `flutter-engine-sys`. The plugin
   builds on Rust 1.88; the example's host needs 1.95 (`flutter-glfw`), plus
   pkg-config with the X11 and Wayland development packages, and cmake when
@@ -66,13 +73,20 @@ pose, absolute, in the display frame, mm + radians, with validity), `presence`
   from the fork [Skyggedans/flutter-rs](https://github.com/Skyggedans/flutter-rs),
   pinned by revision in both `Cargo.toml`s. The plugin needs the fork's
   `FlutterEngine::post_message`, which upstream flutter-rs does not have.
-- The `tobiid` daemon from
-  [tobii-linux](https://github.com/Skyggedans/tobii-linux), v0.1.0 or later
-  (the first with `HEAD_POSE`). Its packages install it as a socket-activated
-  user service; without that, the plugin starts a `tobiid` it finds next to the
-  running executable or on `PATH` when nothing listens on the socket.
+- **Linux:** the [tobii-linux](https://github.com/Skyggedans/tobii-linux)
+  packages, which install `libtobii.so` (the Stream Engine 4.25-shaped clone)
+  and `tobiid`, and a tracker. The library is itself a `tobiid` client, so the
+  daemon must be reachable; the packages install it as a socket-activated user
+  service at `$XDG_RUNTIME_DIR/tobiid.sock` (else `/tmp/tobiid.sock`).
+- **Windows:** the Tobii software with Stream Engine 4.x — Tobii Experience or
+  Tobii Game Hub — running, and a supported tracker. The plugin loads the DLL
+  from that installation; nothing Tobii-made is bundled here.
+- The version gate accepts **4.x only**; any other library is refused, and the
+  status message names its version.
 
-The socket lives at `$XDG_RUNTIME_DIR/tobiid.sock` (else `/tmp/tobiid.sock`).
+`TOBII_STREAM_ENGINE_LIB` overrides the search on both platforms with exactly
+one path: if it is set and unusable, the plugin reports that path and does not
+fall back to the default locations.
 
 ## Running the example
 
@@ -115,30 +129,72 @@ export FLUTTER_ENGINE_LIB_DIR="$PWD/example/.engine" LD_LIBRARY_PATH="$PWD/examp
 flutter test && (cd example && flutter test)
 ```
 
-## Wire protocol
+## Stream Engine backend
 
-The plugin speaks tobiid's protocol through `tobii-ipc`, the crate tobiid itself
-reads and writes it with, taken from
-[tobii-linux](https://github.com/Skyggedans/tobii-linux) by git at the tag
-`rust/Cargo.toml` names: length-prefixed binary frames over a Unix socket —
-`u32 LE length` + `1 byte tag` + body. It subscribes with a `u32 LE` stream
-bitmask (gaze=2, presence=4, head pose=512) and receives `GAZE` (0x21),
-`PRESENCE` (0x22) and `HEAD_POSE` (0x29) frames.
+The library is never linked; it is opened at run time with `libloading`, so the
+crate builds on a machine with no Tobii software and a missing library is a
+status message, not a startup failure. The search order:
 
-tobii-linux tests the part of `tobii-ipc` this plugin uses
-(`crates/tobii-ipc/tests/out_of_tree_consumers.rs`, after v0.4.1): a change
-there that renames, retypes or removes an item the plugin takes, adds a field to
-one it destructures, or decodes the sample frames that test sends differently,
-fails in tobii-linux in the same change; after that, moving the tag here is what
-brings it in. A change of behaviour that keeps them is not caught there:
-`connect_or_spawn` starting tobiid, other values in the frames, or what tobiid
-sends for a stream.
+1. `TOBII_STREAM_ENGINE_LIB`, a full path — the only path tried when it is set.
+2. **Linux:** `libtobii.so` through the dynamic loader (honours
+   `LD_LIBRARY_PATH`, `ld.so.cache`, `/usr/lib`), then `<exe_dir>/libtobii.so`,
+   then `<exe_dir>/../lib/libtobii.so`.
+3. **Windows:** `tobii_stream_engine.dll` next to the executable, then the
+   normal `LoadLibrary` search, then `%ProgramFiles%\Tobii\Tobii EyeX\`,
+   `%ProgramFiles(x86)%\Tobii\Tobii EyeX\` and the newest
+   `%LocalAppData%\TobiiGameHub\app-*\`, descending one level into those
+   directories.
+4. Otherwise the status names every path tried.
+
+Once a library is found, the 4.x symbol table is resolved before anything is
+created. A missing symbol, a non-4.x version or a failed device open ends the
+session with an error status; the app stays open and keeps showing it.
+
+## Packaging
+
+Both packages are built by the `release` workflow on `v*` tags and uploaded as
+workflow artifacts (`linux-appimage`, `windows-nsis`); nothing is published to a
+GitHub release.
+
+Linux **AppImage** — the hub only; it needs installed `tobii-linux` packages:
+
+```bash
+export FLUTTER_ENGINE_LIB_DIR=/path/to/engine   # the directory holding libflutter_engine.so
+export FLUTTER_ICU_DATA=/path/to/icudtl.dat
+bash packaging/appimage/build.sh
+# → dist/Tobii-Hub-<version>-x86_64.AppImage
+```
+
+`APPIMAGETOOL` names the `appimagetool` binary; `PATCHELF`, when present, sets
+the interpreter RPATH. The AppImage runs without installation:
+`chmod +x dist/Tobii-Hub-*.AppImage && ./dist/Tobii-Hub-*.AppImage`. Systems
+without FUSE (containers, some minimal distributions) run it with
+`--appimage-extract-and-run`.
+
+Windows **NSIS** installer, from a shell with the MSVC environment:
+
+```powershell
+pwsh -File packaging/windows/build.ps1 -EngineDir C:\path\to\engine
+# → dist\Tobii-Hub-<version>-setup.exe
+```
+
+The script builds the release exe, the Dart bundle and the Flutter engine, and
+stages the runtime DLLs the exe imports. `-OutDir` and `-IcuData` override the
+output directory and the ICU data path.
+
+The application icon reproduces the Tobii eye mark, a trademark of Tobii AB; it
+is not covered by the MIT licence (see [NOTICE](NOTICE)). The mark is used to
+identify interoperability with Tobii devices, not to suggest affiliation with
+or endorsement by Tobii AB.
+
+There is no macOS build: Tobii publishes no macOS Stream Engine, so a DMG would
+install an application with no tracker backend.
 
 ## Note on flutter-rs
 
 flutter-rs's `EventChannel` is currently disabled, so events are pushed to Dart
 as `MethodChannel` "invoke method" calls and re-exposed as Dart `Stream`s. The
-background socket thread hops each emit onto the platform thread via
+session thread hops each emit onto the platform thread via
 `FlutterEngine::run_on_platform_thread` + `FlutterEngine::post_message` (a small
 public helper added to `flutter-engine` for out-of-tree plugins).
 
@@ -148,4 +204,6 @@ MIT ([LICENSE](LICENSE)), except for what the example bundles from others:
 MediaPipe's canonical face model (`example/lib/canonical_face.dart` and
 `canonical_face_mesh.dart`) and the Roboto font (`example/assets/fonts/`), both
 Apache-2.0. Their licence texts and the notice are in
-[example/third_party/](example/third_party/).
+[example/third_party/](example/third_party/). The Tobii eye mark in the
+application icon is a trademark of Tobii AB and is not covered by the MIT
+licence; see [NOTICE](NOTICE).
