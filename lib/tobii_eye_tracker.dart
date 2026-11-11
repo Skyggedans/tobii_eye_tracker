@@ -104,24 +104,24 @@ class TobiiStatus {
       'TobiiStatus($state${message.isEmpty ? '' : ': $message'})';
 }
 
-/// Dart-side entry point for the `tobii_hub` flutter-rs plugin.
+/// Dart-side entry point for the `tobii_eye_tracker` flutter-rs plugin.
 ///
 /// Subscribe to one or more streams, in any mix, then listen to [gaze],
 /// [head], [presence] and [status].
 ///
 /// ```dart
-/// final tobii = TobiiHub.instance;
+/// final tobii = TobiiEyeTracker.instance;
 /// await tobii.subscribe(gaze: true);
 /// tobii.gaze.listen((g) => print(g));
 /// ```
-class TobiiHub {
-  TobiiHub._() {
+class TobiiEyeTracker {
+  TobiiEyeTracker._() {
     _channel.setMethodCallHandler(_onCall);
   }
 
-  static final TobiiHub instance = TobiiHub._();
+  static final TobiiEyeTracker instance = TobiiEyeTracker._();
 
-  static const MethodChannel _channel = MethodChannel('tobii_hub');
+  static const MethodChannel _channel = MethodChannel('tobii_eye_tracker');
 
   final StreamController<GazeSample> _gaze =
       StreamController<GazeSample>.broadcast();

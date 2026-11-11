@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and run the tobii_hub example against flutter-rs (flutter-glfw embedder).
+# Build and run the tobii_eye_tracker example against flutter-rs (flutter-glfw embedder).
 #
 # Requires:
 #   - a Flutter SDK on PATH

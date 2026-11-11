@@ -7,7 +7,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 
 import '../track/health.dart';
 

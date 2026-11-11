@@ -7,7 +7,7 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 
 /// One-Euro filter (Casiez et al. 2012): a low-pass whose cutoff rises with the
 /// signal's speed. At low speed (fixation/still) the cutoff is low → heavy

@@ -1,6 +1,6 @@
 use flutter_glfw::window::{WindowArgs, WindowMode};
 use std::path::{Path, PathBuf};
-use tobii_hub_plugin::TobiiPlugin;
+use tobii_eye_tracker_plugin::TobiiPlugin;
 
 mod paths;
 
@@ -56,8 +56,8 @@ fn main() {
         .create_window_with_icu(&window_args, assets_dir, icu_data, args)
         .expect("failed to create window");
 
-    // Register the tobii_hub embedder plugin. This wires up the `tobii_hub`
-    // MethodChannel that the Dart `TobiiHub` API talks to.
+    // Register the tobii_eye_tracker embedder plugin. This wires up the `tobii_eye_tracker`
+    // MethodChannel that the Dart `TobiiEyeTracker` API talks to.
     window.add_plugin(TobiiPlugin::default());
 
     window.run(None, None).expect("engine run failed");

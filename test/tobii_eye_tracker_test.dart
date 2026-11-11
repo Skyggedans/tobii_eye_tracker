@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -12,7 +12,7 @@ void main() {
     );
 
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage('tobii_hub', data, (_) {});
+        .handlePlatformMessage('tobii_eye_tracker', data, (_) {});
   }
 
   Map<String, Object?> headEvent({bool isRyValid = true}) => {
@@ -30,7 +30,7 @@ void main() {
       };
 
   test('a head event becomes a HeadSample with each validity', () async {
-    final next = TobiiHub.instance.head.first;
+    final next = TobiiEyeTracker.instance.head.first;
 
     await fromRust('head', headEvent(isRyValid: false));
 
@@ -47,7 +47,7 @@ void main() {
   });
 
   test('a head pose valid throughout is valid', () async {
-    final next = TobiiHub.instance.head.first;
+    final next = TobiiEyeTracker.instance.head.first;
 
     await fromRust('head', headEvent());
 
@@ -55,7 +55,7 @@ void main() {
   });
 
   test('a refused subscription reaches the status stream', () async {
-    final next = TobiiHub.instance.status.first;
+    final next = TobiiEyeTracker.instance.status.first;
 
     await fromRust('status', {'state': 'refused', 'message': 'old tobiid'});
 

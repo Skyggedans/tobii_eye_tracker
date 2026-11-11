@@ -1,7 +1,7 @@
 //! The event payloads posted to Dart, and how Stream Engine samples become
 //! them.
 //!
-//! The field names are the wire format: `TobiiHub._onCall` on the Dart side
+//! The field names are the wire format: `TobiiEyeTracker._onCall` on the Dart side
 //! reads them by name, so they are pinned by tests, not free to rename.
 
 use serde::Serialize;
@@ -159,8 +159,8 @@ mod tests {
         assert_eq!((error.state, error.message.as_str()), ("error", "boom"));
     }
 
-    /// A `head` event carries the keys `TobiiHub._onCall` reads
-    /// (lib/tobii_hub.dart), each validity under its own key.
+    /// A `head` event carries the keys `TobiiEyeTracker._onCall` reads
+    /// (lib/tobii_eye_tracker.dart), each validity under its own key.
     #[test]
     fn a_head_event_carries_the_keys_dart_reads() {
         let event = HeadEvent {

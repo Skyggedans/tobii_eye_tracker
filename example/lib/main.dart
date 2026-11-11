@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 
 import 'stage/head_layer.dart';
 import 'stage/stage.dart';
@@ -55,7 +55,7 @@ class TrackPage extends StatefulWidget {
 /// [SingleTickerProviderStateMixin].
 class _TrackPageState extends State<TrackPage>
     with SingleTickerProviderStateMixin {
-  final TobiiHub _tobii = TobiiHub.instance;
+  final TobiiEyeTracker _tobii = TobiiEyeTracker.instance;
 
   // ---- What is shown, which is also what is subscribed -----------------------
   bool _isHeadShown = true;

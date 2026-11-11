@@ -1,13 +1,13 @@
-//! `tobii_hub` — a flutter-rs embedder plugin that bridges the Tobii Stream
+//! `tobii_eye_tracker` — a flutter-rs embedder plugin that bridges the Tobii Stream
 //! Engine to Dart.
 //!
 //! It loads the Stream Engine (the library Tobii's own software uses),
 //! subscribes to the requested streams (head pose / gaze / presence) on a
 //! session thread and forwards every sample to Dart as a `MethodChannel` call
-//! on the `tobii_hub` channel. On the Dart side those calls are surfaced as
-//! broadcast `Stream`s (see the `tobii_hub` Dart package).
+//! on the `tobii_eye_tracker` channel. On the Dart side those calls are surfaced as
+//! broadcast `Stream`s (see the `tobii_eye_tracker` Dart package).
 //!
-//! Channel: `tobii_hub` (standard codec).
+//! Channel: `tobii_eye_tracker` (standard codec).
 //!
 //! Dart -> Rust methods:
 //!   - `subscribe` `{head: bool, gaze: bool, presence: bool}` — start streaming.
@@ -37,8 +37,8 @@ use events::{GazeEvent, HeadEvent, PresenceEvent, StatusEvent};
 mod engine;
 mod events;
 
-pub const PLUGIN_NAME: &str = "tobii_hub";
-pub const CHANNEL_NAME: &str = "tobii_hub";
+pub const PLUGIN_NAME: &str = "tobii_eye_tracker_plugin";
+pub const CHANNEL_NAME: &str = "tobii_eye_tracker";
 
 // ---- Inbound method arguments ----------------------------------------------
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 import 'package:tobii_hub_example/track/health.dart';
 import 'package:tobii_hub_example/ui/readout.dart';
 

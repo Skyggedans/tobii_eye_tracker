@@ -6,7 +6,7 @@
 /// the others testing the same thing.
 library;
 
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 
 /// A head left of centre, raised, turned to its own right and tipped down.
 /// Its readout line is `tx -12mm … pitch 7.2° yaw -21.4° roll 1.1°`.

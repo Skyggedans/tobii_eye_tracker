@@ -1,5 +1,5 @@
 name: tobii_hub_example
-description: Example app for the tobii_hub plugin — draws the live head pose and gaze point together on one rectangle.
+description: Example app for the tobii_eye_tracker plugin — draws the live head pose and gaze point together on one rectangle.
 version: 1.0.0+1
 publish_to: none
 
@@ -12,7 +12,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  tobii_hub:
+  tobii_eye_tracker:
     path: ../
 
 dev_dependencies:

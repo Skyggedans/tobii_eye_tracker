@@ -1,12 +1,12 @@
 [package]
-name = "tobii_hub_plugin"
+name = "tobii_eye_tracker_plugin"
 version = "0.2.0"
 edition = "2021"
 description = "flutter-rs embedder plugin bridging the tobiid Tobii Eye Tracker daemon to Dart"
 license = "MIT"
 
 [lib]
-name = "tobii_hub_plugin"
+name = "tobii_eye_tracker_plugin"
 path = "src/lib.rs"
 
 [dependencies]

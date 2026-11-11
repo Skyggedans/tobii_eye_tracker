@@ -1,4 +1,4 @@
-# tobii_hub
+# tobii_eye_tracker
 
 A [flutter-rs](https://github.com/flutter-rs/flutter-rs) plugin that bridges the
 **Tobii Eye Tracker** to Dart through the Tobii **Stream Engine** C API. The
@@ -12,25 +12,25 @@ sample to Dart as broadcast `Stream`s.
  Tobii tracker ──> Stream Engine library (loaded at run time)
                           │  gaze / head pose / presence callbacks
                           ▼
-                   tobii_hub (Rust plugin)
-                          │ MethodChannel "tobii_hub"
+                   tobii_eye_tracker (Rust plugin)
+                          │ MethodChannel "tobii_eye_tracker"
                           ▼
-                   TobiiHub (Dart)  ──> Stream<GazeSample> …
+                   TobiiEyeTracker (Dart)  ──> Stream<GazeSample> …
 ```
 
 ## Layout
 
 | Path        | What it is                                                                 |
 |-------------|---------------------------------------------------------------------------|
-| `lib/`      | Dart API (`TobiiHub`, `GazeSample`, `HeadSample`, …).                      |
-| `rust/`     | The flutter-rs embedder plugin crate (`tobii_hub_plugin`, `TobiiPlugin`). |
+| `lib/`      | Dart API (`TobiiEyeTracker`, `GazeSample`, `HeadSample`, …).                      |
+| `rust/`     | The flutter-rs embedder plugin crate (`tobii_eye_tracker_plugin`, `TobiiPlugin`). |
 | `example/`  | A flutter-rs app: the live head pose and gaze point on one rectangle.      |
 
 The "native" side of this plugin is **Rust running inside the embedder**, not a
 standard pubspec-managed platform plugin. You register it once at startup:
 
 ```rust
-use tobii_hub_plugin::TobiiPlugin;
+use tobii_eye_tracker_plugin::TobiiPlugin;
 
 let window = desktop.create_window_with_icu(/* … */)?;
 window.add_plugin(TobiiPlugin::default());
@@ -40,9 +40,9 @@ window.run(None, None)?;
 ## Dart API
 
 ```dart
-import 'package:tobii_hub/tobii_hub.dart';
+import 'package:tobii_eye_tracker/tobii_eye_tracker.dart';
 
-final tobii = TobiiHub.instance;
+final tobii = TobiiEyeTracker.instance;
 
 // any mix of gaze, presence and head pose.
 await tobii.subscribe(gaze: true, presence: true);

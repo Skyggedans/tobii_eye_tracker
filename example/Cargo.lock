@@ -1246,12 +1246,12 @@ dependencies = [
  "flutter-glfw",
  "log",
  "tempfile",
- "tobii_hub_plugin",
+ "tobii_eye_tracker_plugin",
  "winresource",
 ]
 
 [[package]]
-name = "tobii_hub_plugin"
+name = "tobii_eye_tracker_plugin"
 version = "0.2.0"
 dependencies = [
  "flutter-engine",

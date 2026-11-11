@@ -9,7 +9,7 @@ import 'package:tobii_hub_example/ui/controls.dart';
 import 'samples.dart';
 
 void main() {
-  const channel = MethodChannel('tobii_hub');
+  const channel = MethodChannel('tobii_eye_tracker');
 
   late List<MethodCall> calls;
 
