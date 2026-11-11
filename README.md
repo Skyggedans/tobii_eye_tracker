@@ -75,9 +75,11 @@ pose, absolute, in the display frame, mm + radians, with validity), `presence`
   `FlutterEngine::post_message`, which upstream flutter-rs does not have.
 - **Linux:** the [tobii-linux](https://github.com/Skyggedans/tobii-linux)
   packages, which install `libtobii.so` (the Stream Engine 4.25-shaped clone)
-  and `tobiid`, and a tracker. The library is itself a `tobiid` client, so the
-  daemon must be reachable; the packages install it as a socket-activated user
-  service at `$XDG_RUNTIME_DIR/tobiid.sock` (else `/tmp/tobiid.sock`).
+  and `tobiid`, and a tracker. The library is itself a `tobiid` client: it uses
+  the daemon at `$XDG_RUNTIME_DIR/tobiid.sock` (else `/tmp/tobiid.sock`) when
+  one is listening, and otherwise starts `tobiid` itself. The packages also
+  install it as a socket-activated user service, so a daemon is usually
+  already running.
 - **Windows:** the Tobii software with Stream Engine 4.x — Tobii Experience or
   Tobii Game Hub — running, and a supported tracker. The plugin loads the DLL
   from that installation; nothing Tobii-made is bundled here.
