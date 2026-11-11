@@ -3,6 +3,8 @@
 #
 # Inputs (environment):
 #   FLUTTER_ENGINE_LIB_DIR  required: directory holding libflutter_engine.so
+#                           and its licence (LICENSE.embedder-archive.md, the
+#                           name the official archives use, or LICENSE)
 #   FLUTTER_ICU_DATA        required: path to icudtl.dat
 #   FLUTTER_ASSET_DIR       default: example/build/flutter_assets
 #   BIN                     default: example/target/release/tobii-hub
@@ -80,9 +82,22 @@ install -Dm644 "$ROOT/packaging/linux/$APP_ID.metainfo.xml" \
 LICENSES="$APPDIR/usr/share/licenses/tobii-hub"
 install -Dm644 "$ROOT/LICENSE" "$LICENSES/LICENSE"
 install -Dm644 "$ROOT/NOTICE" "$LICENSES/NOTICE"
-if [[ -f "$ENGINE_DIR/LICENSE" ]]; then
-  install -Dm644 "$ENGINE_DIR/LICENSE" "$LICENSES/Flutter-engine-LICENSE"
+# The AppImage redistributes the engine, so its licence text must ship with
+# it. Official embedder archives name it LICENSE.embedder-archive.md; an
+# engine directory assembled another way has LICENSE. Refusing a tree with
+# neither keeps an unlicensed AppImage from being produced silently.
+engine_license=""
+for candidate in LICENSE.embedder-archive.md LICENSE; do
+  if [[ -f "$ENGINE_DIR/$candidate" ]]; then
+    engine_license="$ENGINE_DIR/$candidate"
+    break
+  fi
+done
+if [[ -z "$engine_license" ]]; then
+  echo "missing engine licence: neither $ENGINE_DIR/LICENSE.embedder-archive.md nor $ENGINE_DIR/LICENSE exists" >&2
+  exit 1
 fi
+install -Dm644 "$engine_license" "$LICENSES/Flutter-engine-LICENSE"
 mkdir -p "$LICENSES/third_party"
 cp -a "$ROOT/example/third_party/mediapipe" "$LICENSES/third_party/mediapipe"
 cp -a "$ROOT/example/third_party/roboto" "$LICENSES/third_party/roboto"

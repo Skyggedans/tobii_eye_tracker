@@ -119,7 +119,7 @@ EV=$(cat "$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")/bin/intern
 mkdir -p example/.engine
 curl -fSL -o example/.engine/emb.zip \
   "https://storage.googleapis.com/flutter_infra_release/flutter/$EV/linux-x64/linux-x64-embedder.zip"
-unzip -o example/.engine/emb.zip libflutter_engine.so -d example/.engine
+unzip -o example/.engine/emb.zip libflutter_engine.so LICENSE.embedder-archive.md -d example/.engine
 ```
 
 Then, from the repository's root (the fork's build script wants an absolute
@@ -129,6 +129,7 @@ path):
 export FLUTTER_ENGINE_LIB_DIR="$PWD/example/.engine" LD_LIBRARY_PATH="$PWD/example/.engine"
 (cd rust && cargo test && cargo clippy --all-targets)
 flutter test && (cd example && flutter test)
+bash packaging/appimage/test-staging.sh
 ```
 
 ## Stream Engine backend
@@ -161,7 +162,7 @@ GitHub release.
 Linux **AppImage** — the hub only; it needs installed `tobii-linux` packages:
 
 ```bash
-export FLUTTER_ENGINE_LIB_DIR=/path/to/engine   # the directory holding libflutter_engine.so
+export FLUTTER_ENGINE_LIB_DIR=/path/to/engine   # holding libflutter_engine.so and its licence
 export FLUTTER_ICU_DATA=/path/to/icudtl.dat
 bash packaging/appimage/build.sh
 # → dist/Tobii-Hub-<version>-x86_64.AppImage

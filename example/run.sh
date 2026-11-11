@@ -29,7 +29,7 @@ if [[ -z "$ENGINE_DIR" ]]; then
   echo "  EV=\$(cat \"\$(dirname \"\$(dirname \"\$(readlink -f \"\$(which flutter)\")\")\")\"/bin/internal/engine.version)" >&2
   echo "  mkdir -p .engine && cd .engine" >&2
   echo "  curl -fSL -o emb.zip \"https://storage.googleapis.com/flutter_infra_release/flutter/\$EV/linux-x64/linux-x64-embedder.zip\"" >&2
-  echo "  unzip -o emb.zip libflutter_engine.so" >&2
+  echo "  unzip -o emb.zip libflutter_engine.so LICENSE.embedder-archive.md" >&2
   exit 1
 fi
 echo "Using engine: $ENGINE_DIR/libflutter_engine.so"

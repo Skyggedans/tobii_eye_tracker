@@ -33,6 +33,8 @@ jobs:
           cargo test --locked
           bash tests/fake-engine/build.sh
           cargo test --locked -- --ignored
+      - name: AppImage staging tests
+        run: bash packaging/appimage/test-staging.sh
       - name: build
         run: |
           cd example
