@@ -85,6 +85,9 @@ jobs:
           $env:PATH = "$env:FLUTTER_ENGINE_LIB_DIR;$env:PATH"
           cd rust; cargo test --locked
           cd ..; flutter pub get; flutter test
+      - name: engine licence test
+        shell: pwsh
+        run: pwsh -File packaging/windows/test-engine-license.ps1
       - name: installer
         shell: pwsh
         run: |

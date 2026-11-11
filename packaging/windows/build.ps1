@@ -28,6 +28,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+. (Join-Path $PSScriptRoot "engine-license.ps1")
 $EngineDir = (Resolve-Path $EngineDir).Path
 if ([System.IO.Path]::IsPathRooted($OutDir)) {
     $DistRoot = $OutDir
@@ -91,6 +92,8 @@ Copy-Item $IcuData $Dist
 Copy-Item -Recurse (Join-Path $RepoRoot "example\build\flutter_assets") (Join-Path $Dist "flutter_assets")
 Copy-Item (Join-Path $RepoRoot "LICENSE") $Dist
 Copy-Item (Join-Path $RepoRoot "NOTICE") $Dist
+# The installer redistributes the engine, so its licence text ships too.
+Copy-Item (Resolve-EngineLicense -EngineDir $EngineDir) (Join-Path $Dist "Flutter-engine-LICENSE")
 
 # 5. App-local Visual C++ runtime: both the Rust executable and
 #    flutter_engine.dll import it, and a clean Windows install may lack the

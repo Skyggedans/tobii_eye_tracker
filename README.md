@@ -182,8 +182,8 @@ pwsh -File packaging/windows/build.ps1 -EngineDir C:\path\to\engine
 ```
 
 The script builds the release exe, the Dart bundle and the Flutter engine, and
-stages the runtime DLLs the exe imports. `-OutDir` and `-IcuData` override the
-output directory and the ICU data path.
+stages the runtime DLLs the exe imports and the engine's licence text.
+`-OutDir` and `-IcuData` override the output directory and the ICU data path.
 
 The application icon reproduces the Tobii eye mark, a trademark of Tobii AB; it
 is not covered by the MIT licence (see [NOTICE](NOTICE)). The mark is used to
