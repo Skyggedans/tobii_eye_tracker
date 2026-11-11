@@ -1,0 +1,53 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  linux-appimage:
+    runs-on: ubuntu-22.04
+    env:
+      FLUTTER_ENGINE_LIB_DIR: ${{ github.workspace }}/.engine
+      LD_LIBRARY_PATH: ${{ github.workspace }}/.engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - name: system dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libclang-dev libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libglfw3-dev librsvg2-bin patchelf desktop-file-utils appstream
+      - name: Flutter embedder
+        run: |
+          EV=$(cat "$FLUTTER_ROOT/bin/internal/engine.version")
+          curl -fsSL -o /tmp/engine.zip "https://storage.googleapis.com/flutter_infra_release/flutter/$EV/linux-x64/linux-x64-embedder.zip"
+          unzip -q -o /tmp/engine.zip -d "$FLUTTER_ENGINE_LIB_DIR"
+      - name: Dart tests
+        run: flutter pub get && flutter test && flutter analyze
+      - name: Rust tests
+        run: |
+          cd rust
+          cargo test --locked
+          bash tests/fake-engine/build.sh
+          cargo test --locked -- --ignored
+      - name: build
+        run: |
+          cd example
+          flutter pub get
+          flutter build bundle
+          cargo build --release --locked
+      - name: AppImage
+        run: |
+          EV=$(cat "$FLUTTER_ROOT/bin/internal/engine.version")
+          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          export FLUTTER_ICU_DATA=$(find "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64" -name icudtl.dat | head -1)
+          export APPIMAGETOOL=/tmp/appimagetool
+          bash packaging/appimage/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: dist/*.AppImage
