@@ -15,14 +15,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.2'
+          flutter-version: '3.50.0'
           channel: stable
           cache: true
       - name: system dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libclang-dev libx11-dev libxinerama-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libglfw3-dev librsvg2-bin patchelf desktop-file-utils appstream
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libclang-dev libx11-dev libxinerama-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libegl1-mesa-dev libglfw3-dev librsvg2-bin patchelf desktop-file-utils appstream
       - name: Flutter embedder
         run: |
-          EV=$(cat "$FLUTTER_ROOT/bin/internal/engine.version")
+          EV=$(cat "$FLUTTER_ROOT/bin/internal/engine.version" 2>/dev/null || cat "$FLUTTER_ROOT/bin/cache/engine.stamp")
           curl -fsSL -o /tmp/engine.zip "https://storage.googleapis.com/flutter_infra_release/flutter/$EV/linux-x64/linux-x64-embedder.zip"
           unzip -q -o /tmp/engine.zip -d "$FLUTTER_ENGINE_LIB_DIR"
       - name: Dart tests
@@ -43,7 +43,6 @@ jobs:
           cargo build --release --locked
       - name: AppImage
         run: |
-          EV=$(cat "$FLUTTER_ROOT/bin/internal/engine.version")
           curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x /tmp/appimagetool
           export FLUTTER_ICU_DATA=$(find "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64" -name icudtl.dat | head -1)
@@ -65,7 +64,7 @@ jobs:
           targets: x86_64-pc-windows-msvc
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.2'
+          flutter-version: '3.50.0'
           channel: stable
           cache: true
       - name: NSIS
@@ -73,7 +72,9 @@ jobs:
       - name: Flutter embedder
         shell: pwsh
         run: |
-          $ev = Get-Content "$env:FLUTTER_ROOT\bin\internal\engine.version"
+          $version = "$env:FLUTTER_ROOT\bin\internal\engine.version"
+          if (!(Test-Path $version)) { $version = "$env:FLUTTER_ROOT\bin\cache\engine.stamp" }
+          $ev = Get-Content $version
           Invoke-WebRequest -Uri "https://storage.googleapis.com/flutter_infra_release/flutter/$ev/windows-x64/windows-x64-embedder.zip" -OutFile engine.zip
           Expand-Archive engine.zip -DestinationPath "$env:FLUTTER_ENGINE_LIB_DIR"
           if (!(Test-Path "$env:FLUTTER_ENGINE_LIB_DIR\flutter_engine.lib")) {

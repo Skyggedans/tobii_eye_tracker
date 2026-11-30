@@ -62,9 +62,11 @@ pose, absolute, in the display frame, mm + radians, with validity), `presence`
 
 ## Requirements
 
-- A Flutter SDK on `PATH` (built & tested against Flutter 3.44.2).
+- A Flutter SDK on `PATH`, Flutter 3.50 or newer (the flutter-rs backend's
+  multi-window API needs it; built and tested against 3.51.0-1.0.pre).
 - `libflutter_engine.so` on Linux, `flutter_engine.dll` on Windows, matching
-  your SDK's `bin/internal/engine.version`.
+  your SDK's engine hash: `bin/internal/engine.version`, or
+  `bin/cache/engine.stamp` on SDKs that no longer ship the former.
 - Rust, and libclang for the bindgen run of `flutter-engine-sys`. The plugin
   builds on Rust 1.88; the example's host needs 1.95 (`flutter-glfw`), plus
   pkg-config with the X11 and Wayland development packages, and cmake when
@@ -108,6 +110,11 @@ same rectangle. **HEAD** and **GAZE** switch each layer and its subscription,
 **RECENTRE** takes the head's current pose as straight ahead, and the lines
 under the rectangle say what each stream and the daemon are doing.
 
+On a Wayland session the backend logs one GLFW "window position" error as the
+window is created: Wayland does not let a client read its own position. The
+window still opens and renders; `FLUTTER_GLFW_PLATFORM=x11` runs on XWayland
+instead and does not log it.
+
 ## Building and testing
 
 Whatever links, the plugin's tests and the host, needs `libflutter_engine.so`
@@ -115,7 +122,8 @@ on the link path; `cargo check`, `cargo clippy` and the Dart tests do not.
 Fetch it once into `example/.engine/`, for the engine your Flutter SDK names:
 
 ```bash
-EV=$(cat "$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")/bin/internal/engine.version")
+FR="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
+EV=$(cat "$FR/bin/internal/engine.version" 2>/dev/null || cat "$FR/bin/cache/engine.stamp")
 mkdir -p example/.engine
 curl -fSL -o example/.engine/emb.zip \
   "https://storage.googleapis.com/flutter_infra_release/flutter/$EV/linux-x64/linux-x64-embedder.zip"

@@ -1,4 +1,5 @@
 use flutter_glfw::window::{WindowArgs, WindowMode};
+use flutter_glfw::AppArgs;
 use std::path::{Path, PathBuf};
 use tobii_eye_tracker_plugin::TobiiPlugin;
 
@@ -45,22 +46,31 @@ fn main() {
 
     let mut desktop = flutter_glfw::init().expect("failed to initialize glfw");
 
+    let app = desktop
+        .create_app(AppArgs {
+            assets_path: assets_dir,
+            icu_data_path: Some(icu_data),
+            engine_args: args,
+            context_api: None,
+        })
+        .expect("failed to create app");
+
+    // Register the tobii_eye_tracker embedder plugin before the window exists:
+    // it wires up the `tobii_eye_tracker` MethodChannel that the Dart
+    // `TobiiEyeTracker` API talks to.
+    app.add_plugin(TobiiPlugin::default());
+
     let window_args = WindowArgs {
         width: 1280,
         height: 720,
         title: "Tobii Hub",
         mode: WindowMode::Windowed,
     };
-
-    let window = desktop
-        .create_window_with_icu(&window_args, assets_dir, icu_data, args)
+    let _window = app
+        .create_window(&window_args)
         .expect("failed to create window");
 
-    // Register the tobii_eye_tracker embedder plugin. This wires up the `tobii_eye_tracker`
-    // MethodChannel that the Dart `TobiiEyeTracker` API talks to.
-    window.add_plugin(TobiiPlugin::default());
-
-    window.run(None, None).expect("engine run failed");
+    app.run(None, None).expect("engine run failed");
 }
 
 fn fail(error: &impl std::fmt::Display) -> ! {

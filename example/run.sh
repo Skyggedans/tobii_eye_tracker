@@ -23,10 +23,12 @@ for cand in \
     break
   fi
 done
+FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
 if [[ -z "$ENGINE_DIR" ]]; then
   echo "Could not find libflutter_engine.so. Set FLUTTER_ENGINE_LIB_DIR, or put it in $PWD/.engine/." >&2
-  echo "Download (matching your SDK's bin/internal/engine.version):" >&2
-  echo "  EV=\$(cat \"\$(dirname \"\$(dirname \"\$(readlink -f \"\$(which flutter)\")\")\")\"/bin/internal/engine.version)" >&2
+  echo "Download (matching your SDK's engine hash: bin/internal/engine.version," >&2
+  echo "or bin/cache/engine.stamp on SDKs that no longer ship the former):" >&2
+  echo "  EV=\$(cat \"$FLUTTER_ROOT/bin/internal/engine.version\" 2>/dev/null || cat \"$FLUTTER_ROOT/bin/cache/engine.stamp\")" >&2
   echo "  mkdir -p .engine && cd .engine" >&2
   echo "  curl -fSL -o emb.zip \"https://storage.googleapis.com/flutter_infra_release/flutter/\$EV/linux-x64/linux-x64-embedder.zip\"" >&2
   echo "  unzip -o emb.zip libflutter_engine.so LICENSE.embedder-archive.md" >&2
@@ -35,7 +37,6 @@ fi
 echo "Using engine: $ENGINE_DIR/libflutter_engine.so"
 
 # 2. icudtl.dat ships separately in the SDK's host engine cache.
-FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
 ICU_DATA="$(find "$FLUTTER_ROOT/bin/cache/artifacts/engine" -name icudtl.dat | head -1)"
 
 # 3. Compile the Dart code into an asset bundle (kernel_blob.bin + assets).

@@ -102,7 +102,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 [[package]]
 name = "flutter-engine"
 version = "0.5.0"
-source = "git+https://github.com/Skyggedans/flutter-rs?rev=6396b92084a62a383e9712c331272a38e6f8dda9#6396b92084a62a383e9712c331272a38e6f8dda9"
+source = "git+https://github.com/Skyggedans/flutter-rs?rev=4c1d61d7a78ae7baf9a01ecdfac4078ab3585f56#4c1d61d7a78ae7baf9a01ecdfac4078ab3585f56"
 dependencies = [
  "crossbeam-channel",
  "flutter-engine-sys",
@@ -117,7 +117,7 @@ dependencies = [
 [[package]]
 name = "flutter-engine-sys"
 version = "0.5.0"
-source = "git+https://github.com/Skyggedans/flutter-rs?rev=6396b92084a62a383e9712c331272a38e6f8dda9#6396b92084a62a383e9712c331272a38e6f8dda9"
+source = "git+https://github.com/Skyggedans/flutter-rs?rev=4c1d61d7a78ae7baf9a01ecdfac4078ab3585f56#4c1d61d7a78ae7baf9a01ecdfac4078ab3585f56"
 dependencies = [
  "bindgen",
 ]

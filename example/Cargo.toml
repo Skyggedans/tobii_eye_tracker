@@ -12,8 +12,8 @@ path = "src/main.rs"
 [dependencies]
 env_logger = "0.11"
 # The same revision of the fork as the plugin's (../rust/Cargo.toml).
-flutter-engine = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396b92084a62a383e9712c331272a38e6f8dda9" }
-flutter-glfw = { git = "https://github.com/Skyggedans/flutter-rs", rev = "6396b92084a62a383e9712c331272a38e6f8dda9" }
+flutter-engine = { git = "https://github.com/Skyggedans/flutter-rs", rev = "4c1d61d7a78ae7baf9a01ecdfac4078ab3585f56" }
+flutter-glfw = { git = "https://github.com/Skyggedans/flutter-rs", rev = "4c1d61d7a78ae7baf9a01ecdfac4078ab3585f56" }
 tobii_eye_tracker_plugin = { path = "../rust" }
 log = "0.4"
 
