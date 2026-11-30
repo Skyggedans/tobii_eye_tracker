@@ -18,6 +18,8 @@ sample to Dart as broadcast `Stream`s.
                    TobiiEyeTracker (Dart)  ──> Stream<GazeSample> …
 ```
 
+![The hub running: the head pose as MediaPipe's canonical face, the gaze point, and the head and gaze readouts](screenshots/tobii-hub.png)
+
 ## Layout
 
 | Path        | What it is                                                                 |
